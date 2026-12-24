@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import type { House } from '../engine/layout';
 import type { Technique } from '../engine/logic';
-import type { Difficulty, ShapeId } from '../engine/variants';
+import type { Difficulty, ShapeId, SymbolSet } from '../engine/variants';
 import type { BrokerKind } from '../game/settings';
 import type { Mode } from '../match/protocol';
 
@@ -29,7 +29,7 @@ export const en = {
 
   common: {
     cancel: 'Cancel', close: 'Close', back: 'Back', pause: 'Pause', resume: 'Resume', paused: 'Paused', tryAgain: 'Try again',
-    copied: 'Copied', copyFailed: 'Copy failed', backToStart: 'Back to start',
+    install: 'Install app', share: 'Share', copied: 'Copied', copyFailed: 'Copy failed', backToStart: 'Back to start',
     somethingWrong: 'The board is full, but something is wrong. Keep looking.',
   },
 
@@ -49,8 +49,10 @@ export const en = {
   difficulties: { easy: 'easy', medium: 'medium', hard: 'hard', expert: 'expert', extreme: 'extreme' } satisfies Record<Difficulty, string>,
 
   puzzle: {
-    shape: 'Shape', size: 'Size', difficulty: 'Difficulty', symbols: 'Symbols', digits: 'Digits', ornaments: 'Christmas ornaments',
-    christmas: 'Christmas',
+    shape: 'Shape', size: 'Size', difficulty: 'Difficulty', symbols: 'Symbols',
+    symbolSets: { digits: 'Digits', christmas: 'Christmas ornaments', dota: 'Warcraft III / DotA' } satisfies Record<SymbolSet, string>,
+    /** As used at the end of a puzzle's description. */
+    styles: { christmas: 'Christmas', dota: 'DotA' },
     grids: (n: number) => `${n} grids`,
     creating: 'Creating puzzle…',
     failed: (why: string) => `Could not create a puzzle: ${why}`,
@@ -222,6 +224,7 @@ export const en = {
       ['Backspace', 'Erase'], ['H', 'Hint'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'],
     ],
     localFirst: 'Sudowars is local-first: your games, settings and best times stay on this device, and nothing is stored on a server. Only multiplayer uses servers, to connect the players with each other.',
+    dotaCredits: 'The Warcraft III / DotA symbols show characters from Warcraft III by Blizzard Entertainment and from DotA and Dota 2 by Valve. They were modelled for this app and use no artwork from the games. The characters and names belong to their owners. Sudowars is an unofficial fan project and is not affiliated with or endorsed by Blizzard or Valve.',
     about: 'About', license: 'Sudowars is open source under the MIT License.', source: 'Source code on GitHub', licenses: 'Third-party licenses',
   },
 

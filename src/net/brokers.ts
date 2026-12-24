@@ -50,6 +50,9 @@ export function inviteLink(cfg: BrokerConfig, room: string): string {
   return `${cfg.kind === 'local' ? location.origin + location.pathname : base()}#/join?${q}`;
 }
 
+/** A link into the app that works on other devices where possible. */
+export const appLink = (path: string) => `${base()}#/${path}`;
+
 export const offerLink = (offer: string) => `${base()}#/join?via=manual&offer=${offer}`;
 
 /** Combines the broker named in an invite with this device's own ICE settings. */

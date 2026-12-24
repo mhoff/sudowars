@@ -9,8 +9,10 @@ const { page, stored } = vi.hoisted(() => {
   return { page, stored };
 });
 
-import { SHAPES } from '../src/engine/variants';
+import { SHAPES, symbolsOf } from '../src/engine/variants';
 import { updateSettings } from '../src/game/settings';
+import { DOTA_HEROES } from '../src/ui/styles/dota';
+import { choiceFromQuery, choiceQuery } from '../src/ui/Picker';
 import { errorText, language, LANGUAGES, list, percent, pickLanguage, t } from '../src/i18n';
 
 beforeEach(() => updateSettings({ language: 'auto' }));
@@ -74,5 +76,34 @@ describe.each(Object.entries(LANGUAGES))('%s', (_, { messages }) => {
       const text = messages.hint.house('7', 'row', lead) + messages.hint.cell('7', lead);
       expect(text).not.toMatch(/undefined| {2}/);
     }
+  });
+});
+
+describe('symbol sets', () => {
+  it('has a hero for every value', () => {
+    expect(new Set(DOTA_HEROES).size).toBe(Math.max(...SHAPES.flatMap((s) => s.sizes.map((x) => x.n))));
+  });
+  it('still understands games saved with the old Christmas switch', () => {
+    expect(symbolsOf({ christmas: true })).toBe('christmas');
+    expect(symbolsOf({ christmas: false })).toBe('digits');
+    expect(symbolsOf({ christmas: true, symbols: 'digits' })).toBe('digits');
+    expect(symbolsOf({ symbols: 'dota' })).toBe('dota');
+    expect(symbolsOf({ symbols: 'unknown' as 'digits' })).toBe('digits');
+  });
+});
+
+describe('puzzle links', () => {
+  const read = (q: string) => choiceFromQuery(new URLSearchParams(q));
+  it('restores every possible choice', () => {
+    for (const { id, sizes } of SHAPES) for (const { n, difficulties } of sizes) for (const difficulty of difficulties) {
+      const c = { shape: id, n, difficulty, symbols: 'dota' as const };
+      expect(read(choiceQuery(c))).toMatchObject(c);
+    }
+  });
+  it('repairs links that make no sense', () => {
+    expect(read('')).toBeNull();
+    expect(read('shape=circle&size=9')).toBeNull();
+    expect(read('shape=samurai')).toMatchObject({ n: 9, difficulty: 'medium', symbols: 'digits' });
+    expect(read('shape=classic&size=99&difficulty=insane&symbols=x')).toMatchObject({ n: 9, difficulty: 'extreme', symbols: 'digits' });
   });
 });

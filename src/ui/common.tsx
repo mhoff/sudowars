@@ -32,13 +32,15 @@ const PATHS = {
   hint: 'M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2z',
   fill: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17h6M17 14v6',
   clear: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14.5 14.5l5 5M19.5 14.5l-5 5',
-  invite: 'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 20c0-4 3-6 7-6 1.500 0 3 .3 4 1M18 14v7M14.500 17.500h7',
+  invite: 'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 20c0-4 3-6 7-6 1.5 0 3 .3 4 1M18 14v7M14.5 17.5h7',
   pause: 'M8 5v14M16 5v14',
   play: 'M8 5l11 7-11 7z',
   back: 'M15 5l-7 7 7 7',
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
   gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2',
+  install: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  share: 'M8.5 10.7l7-4M8.5 13.3l7 4M6 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM18 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM18 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
 } as const;
 
@@ -92,6 +94,21 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
     setTimeout(() => set(null), 1800);
   };
   return <button type="button" class="btn" onClick={copy}><span aria-live="polite">{state ? t().common[state] : label}</span></button>;
+}
+
+/** Opens the device's share menu, or copies the link where there is none. */
+export function ShareButton({ link, text }: { link: () => string; text: string }) {
+  const [state, set] = useState<'copied' | 'copyFailed' | null>(null);
+  const share = async () => {
+    const url = link();
+    if (navigator.share) {
+      try { return await navigator.share({ title: 'Sudowars', text, url }); }
+      catch (e) { if (e instanceof DOMException && e.name === 'AbortError') return; } // closed by the user
+    }
+    set(await copyText(url).then(() => 'copied' as const, () => 'copyFailed' as const));
+    setTimeout(() => set(null), 1800);
+  };
+  return <button type="button" class="btn quiet with-icon" onClick={share}><Icon name="share" /><span aria-live="polite">{state ? t().common[state] : t().common.share}</span></button>;
 }
 
 // ---- Confirmation ---------------------------------------------------------

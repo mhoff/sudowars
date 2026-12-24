@@ -108,7 +108,7 @@ function playerKey(): string {
 }
 
 const DEFAULT_CONFIG: MatchConfig = {
-  mode: 'claim', shape: 'classic', n: 9, difficulty: 'medium', penalty: 1, lockout: 3, showMistakes: true, christmas: false,
+  mode: 'claim', shape: 'classic', n: 9, difficulty: 'medium', penalty: 1, lockout: 3, showMistakes: true,
 };
 export const saveConfig = (c: MatchConfig) => save('match', c);
 

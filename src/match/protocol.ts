@@ -1,5 +1,5 @@
 import type { LayoutSpec } from '../engine/layout';
-import type { Difficulty, ShapeId } from '../engine/variants';
+import type { Difficulty, ShapeId, SymbolChoice } from '../engine/variants';
 
 export const PROTOCOL = 1;
 export const MAX_PLAYERS = 8;
@@ -9,7 +9,8 @@ export type Mode = 'coop' | 'race' | 'claim';
 /** In the order they are offered. Names and descriptions are in src/i18n. */
 export const MODES: Mode[] = ['coop', 'race', 'claim'];
 
-export interface MatchConfig {
+/** The symbols are the same for everyone in the room. */
+export interface MatchConfig extends SymbolChoice {
   mode: Mode;
   shape: ShapeId;
   n: number;
@@ -20,8 +21,6 @@ export interface MatchConfig {
   lockout: number;
   /** Together: mark wrong digits right away. */
   showMistakes: boolean;
-  /** Everyone in the room sees ornaments instead of digits. */
-  christmas: boolean;
 }
 
 export interface Player {

@@ -4,7 +4,7 @@ import { glyph } from '../engine/variants';
 import { t } from '../i18n';
 import { Icon } from './common';
 import type { BoardInput } from './input';
-import { Sym, symbolName, useChristmas } from './Symbols';
+import { Sym, symbolName, useSymbols } from './Symbols';
 
 export function Pad(p: {
   L: Layout; input: BoardInput; disabled: boolean;
@@ -12,7 +12,7 @@ export function Pad(p: {
   onFill: () => void; onClear: () => void; hasNotes: boolean; onHint?: () => void; children?: ComponentChildren;
 }) {
   const { L, input } = p;
-  const christmas = useChristmas();
+  const symbols = useSymbols();
   const text = t().pad;
   return (
     <div class="pad">
@@ -27,8 +27,8 @@ export function Pad(p: {
       </div>
       <div class={input.noteMode ? 'digits noting' : 'digits'} style={{ '--cols': L.n <= 9 ? L.n : Math.ceil(L.n / 2), '--side': L.n <= 9 ? 3 : 4 }}>
         {Array.from({ length: L.n }, (_, i) => i + 1).map((v) => (
-          <button key={v} type="button" class={input.held === v ? 'key on' : 'key'} disabled={p.disabled} aria-label={symbolName(v, christmas)} onClick={() => input.press(v)}>
-            {christmas && <kbd>{glyph(v)}</kbd>}
+          <button key={v} type="button" class={input.held === v ? 'key on' : 'key'} disabled={p.disabled} aria-label={symbolName(v, symbols)} onClick={() => input.press(v)}>
+            {symbols !== 'digits' && <kbd>{glyph(v)}</kbd>}
             <Sym v={v} />
           </button>
         ))}

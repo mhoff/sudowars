@@ -20,7 +20,7 @@ export const de: Messages = {
 
   common: {
     cancel: 'Abbrechen', close: 'Schließen', back: 'Zurück', pause: 'Pause', resume: 'Fortsetzen', paused: 'Pausiert', tryAgain: 'Erneut versuchen',
-    copied: 'Kopiert', copyFailed: 'Kopieren fehlgeschlagen', backToStart: 'Zur Startseite',
+    install: 'App installieren', share: 'Teilen', copied: 'Kopiert', copyFailed: 'Kopieren fehlgeschlagen', backToStart: 'Zur Startseite',
     somethingWrong: 'Alle Felder sind ausgefüllt, aber irgendwo steckt ein Fehler.',
   },
 
@@ -39,8 +39,9 @@ export const de: Messages = {
   difficulties: { easy: 'leicht', medium: 'mittel', hard: 'schwer', expert: 'sehr schwer', extreme: 'extrem' },
 
   puzzle: {
-    shape: 'Form', size: 'Größe', difficulty: 'Schwierigkeit', symbols: 'Symbole', digits: 'Ziffern', ornaments: 'Weihnachtsschmuck',
-    christmas: 'weihnachtlich',
+    shape: 'Form', size: 'Größe', difficulty: 'Schwierigkeit', symbols: 'Symbole',
+    symbolSets: { digits: 'Ziffern', christmas: 'Weihnachtsschmuck', dota: 'Warcraft III / DotA' },
+    styles: { christmas: 'weihnachtlich', dota: 'DotA' },
     grids: (n) => `${n} Gitter`,
     creating: 'Rätsel wird erstellt…',
     failed: (why) => `Das Rätsel konnte nicht erstellt werden: ${why}`,
@@ -212,6 +213,7 @@ export const de: Messages = {
       ['Rücktaste', 'Löschen'], ['H', 'Tipp'], ['Strg + Z, Strg + Y', 'Rückgängig, wiederholen'],
     ],
     localFirst: 'Sudowars ist local-first: Deine Spiele, Einstellungen und Bestzeiten bleiben auf diesem Gerät, auf Servern wird nichts gespeichert. Nur der Multiplayer nutzt Server, um die Mitspielenden miteinander zu verbinden.',
+    dotaCredits: 'Die Symbole für Warcraft III / DotA zeigen Figuren aus Warcraft III von Blizzard Entertainment sowie aus DotA und Dota 2 von Valve. Sie wurden für diese App modelliert und enthalten keine Grafiken aus den Spielen. Die Rechte an Figuren und Namen liegen bei ihren Inhabern. Sudowars ist ein inoffizielles Fanprojekt ohne Verbindung zu Blizzard oder Valve.',
     about: 'Über Sudowars', license: 'Sudowars ist Open Source und steht unter der MIT-Lizenz.', source: 'Quellcode auf GitHub', licenses: 'Open-Source-Lizenzen',
   },
 

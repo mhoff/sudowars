@@ -3,6 +3,7 @@ import type { MatchHost } from '../match/host';
 import { MODES, type MatchConfig, type MatchState, type Player } from '../match/protocol';
 import { findInviteBase, inviteBase, inviteLink, offerLink } from '../net/brokers';
 import { createInvite, type Invite } from '../net/manual';
+import { symbolsOf } from '../engine/variants';
 import type { BrokerConfig } from '../game/settings';
 import { messageOf } from '../errors';
 import { errorText, t } from '../i18n';
@@ -78,7 +79,7 @@ function InRoom({ r }: { r: Room }) {
       <p class="muted">{text.joiningBody}</p>
       <button type="button" class="btn" onClick={out}>{t().common.cancel}</button></main>
   );
-  if (st.puzzle && client.layout.value) return <SymbolStyle christmas={st.config.christmas}><Match r={r} st={st} /></SymbolStyle>;
+  if (st.puzzle && client.layout.value) return <SymbolStyle set={symbolsOf(st.config)}><Match r={r} st={st} /></SymbolStyle>;
   return (
     <main class="page lobby">
       <section>

@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "icons": "node scripts/icons.mjs",
+    "dota": "node scripts/dota/build.mjs",
     "broker": "peerjs --port 9000 --path /sudowars",
     "lan": "vite build && vite preview --host --strictPort"
   },

@@ -4,6 +4,18 @@ import type { Rng } from './rng';
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'expert' | 'extreme';
 export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'expert', 'extreme'];
 
+/** What stands for the values on the board. Display only: it does not affect the puzzle. */
+export type SymbolSet = 'digits' | 'christmas' | 'dota';
+export const SYMBOL_SETS: SymbolSet[] = ['digits', 'christmas', 'dota'];
+
+export interface SymbolChoice {
+  symbols?: SymbolSet;
+  /** How games and rooms saved before there were several sets asked for ornaments. */
+  christmas?: boolean;
+}
+export const symbolsOf = ({ symbols, christmas }: SymbolChoice): SymbolSet =>
+  symbols && SYMBOL_SETS.includes(symbols) ? symbols : christmas ? 'christmas' : 'digits';
+
 export type ShapeId = 'classic' | 'jigsaw' | 'diagonal' | 'windoku' | 'twin' | 'samurai';
 
 /** Names and rules are in src/i18n. */

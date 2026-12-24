@@ -5,7 +5,7 @@ import { bit } from '../engine/solver';
 import { t } from '../i18n';
 import { Icon } from './common';
 import { Lines } from './Lines';
-import { Sym, symbolName, useChristmas } from './Symbols';
+import { Sym, symbolName, useSymbols } from './Symbols';
 
 export interface BoardProps {
   L: Layout;
@@ -32,11 +32,11 @@ interface CellProps {
 }
 
 const Cell = memo(function Cell(p: CellProps) {
-  const christmas = useChristmas();
-  const marks = p.value ? '' : [...Array(p.n).keys()].filter((k) => p.note & (1 << k)).map((k) => symbolName(k + 1, christmas)).join(', ');
+  const symbols = useSymbols();
+  const marks = p.value ? '' : [...Array(p.n).keys()].filter((k) => p.note & (1 << k)).map((k) => symbolName(k + 1, symbols)).join(', ');
   const text = t().board;
   const content = [
-    p.value ? symbolName(p.value, christmas) : marks ? text.notes(marks) : text.empty,
+    p.value ? symbolName(p.value, symbols) : marks ? text.notes(marks) : text.empty,
     p.cls.includes('given') && text.given, p.cls.includes('bad') && text.conflict,
   ].filter(Boolean).join(', ');
   return (

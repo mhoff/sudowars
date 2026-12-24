@@ -1,15 +1,17 @@
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { generateAsync } from '../engine/generate-async';
 import { randomCode } from '../engine/rng';
 import { createGame, deleteGame, getRecord, listGames, load, save, type SavedGame } from '../game/storage';
 import { messageOf } from '../errors';
 import { errorText, percent, t } from '../i18n';
-import { isValidChoice } from '../engine/variants';
-import { confirmThen, formatTime, Icon } from './common';
+import { appLink, findInviteBase } from '../net/brokers';
+import { isValidChoice, symbolsOf } from '../engine/variants';
+import { confirmThen, formatTime, Icon, ShareButton } from './common';
+import { InstallButton } from './Install';
 import { Lines } from './Lines';
-import { describe, PuzzlePicker, thumbLayout, type Choice } from './Picker';
+import { choiceFromQuery, choiceQuery, describe, PuzzlePicker, thumbLayout, type Choice } from './Picker';
 import { ReturnToRoom } from './ReturnToRoom';
-import { go } from './router';
+import { go, route } from './router';
 
 export function loadChoice(): Choice {
   const c = load<Choice>('choice', { shape: 'classic', n: 9, difficulty: 'medium' });
@@ -26,8 +28,8 @@ export function useNewGame() {
     setBusy(true);
     setError('');
     try {
-      const { shape, n, difficulty, christmas } = choice;
-      const g = createGame(await generateAsync({ shape, n, difficulty, christmas, seed: randomCode(12) }));
+      const { shape, n, difficulty } = choice;
+      const g = createGame(await generateAsync({ shape, n, difficulty, symbols: symbolsOf(choice), seed: randomCode(12) }));
       go('play/' + g.id);
     } catch (e) {
       setError(messageOf(e));
@@ -45,7 +47,12 @@ const progress = (g: SavedGame) => {
 };
 
 export function Home() {
-  const [choice, setChoice] = useState(loadChoice);
+  // The address holds the choice, so it can be shared, bookmarked and reloaded.
+  const linked = choiceFromQuery(route.value.query);
+  const choice = linked ?? loadChoice();
+  const show = (c: Choice) => go('?' + choiceQuery(c), true);
+  useEffect(() => { void findInviteBase(); }, []);
+  useEffect(() => { if (!linked) show(choice); }, [linked]);
   const [games, setGames] = useState(listGames);
   const { busy, error, start } = useNewGame();
   const record = getRecord(choice);
@@ -73,13 +80,15 @@ export function Home() {
       )}
       <section>
         <h2>{t().home.newPuzzle}</h2>
-        <PuzzlePicker value={choice} onChange={(c) => { setChoice(c); save('choice', c); }} />
+        <PuzzlePicker value={choice} onChange={(c) => { save('choice', c); show(c); }} />
         <div class="row start">
-          <button type="button" class="btn primary big" disabled={busy} onClick={() => start(choice)}>{busy ? t().puzzle.creating : t().home.start}</button>
+          <button type="button" class="btn primary big" disabled={busy} onClick={() => { save('choice', choice); void start(choice); }}>{busy ? t().puzzle.creating : t().home.start}</button>
+          <ShareButton link={() => appLink('?' + choiceQuery(choice))} text={describe(choice)} />
           {record.solved > 0 && <span class="muted">{t().home.record(record.solved, record.best === null ? null : formatTime(record.best))}</span>}
         </div>
         {error && <p class="error" role="alert">{error}</p>}
       </section>
+      <InstallButton />
     </main>
   );
 }

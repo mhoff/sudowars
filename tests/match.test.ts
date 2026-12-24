@@ -13,7 +13,7 @@ import { MatchHost } from '../src/match/host';
 import type { MatchConfig, Mode } from '../src/match/protocol';
 import { loopback, type Link } from '../src/net/link';
 
-const base: MatchConfig = { mode: 'coop', shape: 'classic', n: 4, difficulty: 'easy', penalty: 1, lockout: 3, showMistakes: true, christmas: false };
+const base: MatchConfig = { mode: 'coop', shape: 'classic', n: 4, difficulty: 'easy', penalty: 1, lockout: 3, showMistakes: true };
 let host: MatchHost;
 let puzzle: Puzzle;
 let cleanup: (() => void)[] = [];
@@ -159,12 +159,12 @@ it('gives everyone in the room the symbols the host picked', async () => {
   cleanup.push(() => host.dispose());
   const [a, b] = [player('Ada'), player('Bo')];
   await tick();
-  host.configure({ ...base, christmas: true });
+  host.configure({ ...base, symbols: 'dota' });
   await host.start();
   await tick(3000);
   const late = player('Cy');
   await tick();
-  for (const p of [a, b, late]) expect(p.state.value!.config.christmas).toBe(true);
+  for (const p of [a, b, late]) expect(p.state.value!.config.symbols).toBe('dota');
 });
 
 describe('pausing', () => {

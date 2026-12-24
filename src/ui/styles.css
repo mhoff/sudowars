@@ -79,6 +79,8 @@ small { font-size: .875rem; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.big { min-height: 3.25rem; padding-inline: 1.5rem; font-size: 1.0625rem; }
 .btn.quiet { background: none; border-color: transparent; }
+.btn.with-icon { gap: .5rem; }
+.btn.install { justify-self: start; gap: .5rem; margin-left: -1rem; color: var(--muted); }
 .btn.icon-only { width: 2.75rem; padding: 0; flex: none; }
 button:disabled { opacity: .45; cursor: default; }
 .link { background: none; border: 0; padding: .25rem 0; color: var(--accent); text-decoration: underline; font-weight: 600; cursor: pointer; }
@@ -226,6 +228,16 @@ th { font-weight: 550; color: var(--muted); }
 .noting .key .orn { width: 1.375rem; height: 1.375rem; }
 .key kbd { display: none; position: absolute; top: .3rem; left: .45rem; font: 500 .8125rem/1 var(--digits); color: var(--muted); }
 @media (hover: hover) and (min-width: 860px) { .key kbd { display: block; } }
+
+/* ---- DotA style: full figures on the board, heads where space is tight ---- */
+.dota { border-radius: 14%; background: url(./styles/dota.webp) calc(var(--x) * 100% / 3) calc(var(--y) * 100% / 3) / 400% 400%; }
+.notes .dota { background-image: url(./styles/dota-small.webp); border-radius: 18%; width: 92%; height: 92%; margin: 4%; }
+.digit:has(.dota) { width: calc(var(--cell) * .84); height: calc(var(--cell) * .84); }
+.cell:not(.given) .digit:has(.dota)::after { bottom: 0; }
+.orn-row .dota { width: 2.75rem; height: 2.75rem; }
+/* Taken out of the flow, since the key's content box shrinks to fit. */
+.key .dota { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: 92%; max-width: 3rem; height: auto; aspect-ratio: 1; }
+.noting .key .dota { width: 70%; max-width: 2rem; background-image: url(./styles/dota-small.webp); }
 
 /* ---- Rooms ---- */
 .code { font: 600 1.15em var(--digits); letter-spacing: .08em; color: var(--accent); }

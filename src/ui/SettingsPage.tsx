@@ -2,6 +2,7 @@ import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { DEFAULT_BROKER, settings, updateBroker, updateSettings, type Settings } from '../game/settings';
 import { deviceLanguage, LANGUAGES, t, type Language } from '../i18n';
+import { InstallButton } from './Install';
 import { route } from './router';
 import { Segmented, Toggle } from './common';
 
@@ -82,6 +83,8 @@ export function SettingsPage() {
         <p>{text.license} © 2026 Michael Hoff</p>
         <a href="https://github.com/mhoff/sudowars" target="_blank" rel="noreferrer">{text.source}</a>
         <a href="#/licenses">{text.licenses}</a>
+        <p><small>{text.dotaCredits}</small></p>
+        <InstallButton />
       </section>
     </main>
   );

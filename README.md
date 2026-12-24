@@ -46,9 +46,13 @@ Every puzzle has exactly one solution. Difficulty is measured by the techniques 
 
 The generator caps its attempts, so now and then a puzzle comes out one level easier than asked. Small boards offer only the levels they can reach.
 
-## Christmas style
+## Symbols
 
-Each puzzle can show ornaments instead of digits: choose **Symbols** when starting one. In a room the host chooses, and everyone sees the same.
+Each puzzle can show Christmas ornaments or Warcraft III / DotA heroes instead of digits: choose **Symbols** when starting one. In a room the host chooses, and everyone sees the same.
+
+## Sharing a puzzle type
+
+The address of the start page holds the selected shape, size, difficulty and symbols, for example `#/?shape=jigsaw&size=9&difficulty=hard&symbols=dota`. **Share** sends this link. It opens with the same selection; each player then gets a newly generated puzzle of that type.
 
 ## Languages
 
@@ -96,13 +100,17 @@ Browsers cannot connect to each other over Bluetooth: Web Bluetooth lets a page 
 - `src/net`: connection types behind one `Link` interface
 - `src/match`: protocol, authoritative host, client
 - `src/i18n`: texts in all languages
-- `src/ui`: Preact interface
+- `src/ui`: Preact interface; the symbol styles are in `src/ui/styles`
 
 To add a shape, describe it in `src/engine/variants.ts` and name it in `src/i18n`. Solver, generator, hints and drawing work from the list of houses and need no changes.
 
 ## Use of AI
 
 This app was fully generated using AI, including its code, tests, graphics and documentation.
+
+## Credits
+
+The hero symbols show characters from Warcraft III by Blizzard Entertainment and from DotA and Dota 2 by Valve. They were modelled for this app and use no artwork from the games; `npm run dota` renders them from the shapes in `scripts/dota`. The characters and names belong to their owners and are not covered by this project's license. Sudowars is an unofficial fan project and is not affiliated with or endorsed by Blizzard or Valve.
 
 ## License
 

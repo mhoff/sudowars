@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { buildLayout } from '../engine/layout';
 import { findHint, type Hint } from '../engine/logic';
 import { bit } from '../engine/solver';
+import { symbolsOf } from '../engine/variants';
 import * as B from '../game/board';
 import { settings } from '../game/settings';
 import { loadGame, recordSolve, storageFailed, storeGame, type SavedGame } from '../game/storage';
@@ -17,7 +18,7 @@ import { SymbolStyle, symbolName } from './Symbols';
 export function Solo({ id }: { id: string }) {
   const initial = useMemo(() => loadGame(id), [id]);
   if (!initial) return <main class="page"><h2>{t().solo.notFound}</h2><p>{t().solo.notFoundBody}</p><a class="btn" href="#/">{t().common.backToStart}</a></main>;
-  return <SymbolStyle christmas={!!initial.puzzle.christmas}><SoloGame key={id} initial={initial} /></SymbolStyle>;
+  return <SymbolStyle set={symbolsOf(initial.puzzle)}><SoloGame key={id} initial={initial} /></SymbolStyle>;
 }
 
 function hintText({ cell, value, reason }: Hint, values: number[], name: (v: number) => string): string {
@@ -37,7 +38,7 @@ function SoloGame({ initial }: { initial: SavedGame }) {
   const [isBest, setIsBest] = useState(false);
   const fresh = useNewGame();
   const { puzzle, board } = game;
-  const name = (v: number) => symbolName(v, !!puzzle.christmas);
+  const name = (v: number) => symbolName(v, symbolsOf(puzzle));
   const L = useMemo(() => buildLayout(puzzle.spec), [puzzle]);
   const running = !paused && !game.finished;
 

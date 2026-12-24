@@ -2,15 +2,13 @@ import { grade } from './logic';
 import { buildLayout, type Layout, type LayoutSpec } from './layout';
 import { makeRng, shuffle, type Rng } from './rng';
 import { gridFrom, search, staysUnique, valuesOf } from './solver';
-import { makeSpec, type Difficulty, type ShapeId } from './variants';
+import { makeSpec, type Difficulty, type ShapeId, type SymbolChoice } from './variants';
 
-export interface PuzzleRequest {
+export interface PuzzleRequest extends SymbolChoice {
   shape: ShapeId;
   n: number;
   difficulty: Difficulty;
   seed: string;
-  /** Show ornaments instead of digits. Display only: it does not affect the puzzle. */
-  christmas?: boolean;
 }
 
 export interface Puzzle extends PuzzleRequest {

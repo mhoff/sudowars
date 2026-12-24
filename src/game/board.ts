@@ -52,6 +52,10 @@ export function setNote(b: BoardState, cell: number, mask: number): BoardState {
   return apply(b, [[cell, 0, mask]]);
 }
 
+/** Rewrites the notes of several cells in one step. */
+export const setNotes = (b: BoardState, notes: [cell: number, mask: number][]): BoardState =>
+  apply(b, notes.flatMap(([c, mask]): CellChange[] => (b.values[c] || b.notes[c] === mask ? [] : [[c, 0, mask]])));
+
 /** Pencils in every candidate the current values allow. */
 export function fillNotes(L: Layout, b: BoardState): BoardState {
   const changes: CellChange[] = [];

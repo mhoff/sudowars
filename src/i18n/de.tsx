@@ -1,19 +1,15 @@
 import type { House } from '../engine/layout';
-import type { Technique } from '../engine/logic';
 import type { Messages } from './en';
 
 const count = (n: number, one: string, other: string) => `${n} ${n === 1 ? one : other}`;
 
-const LEADS: Record<Technique, string> = {
-  single: '',
-  locked: 'Prüfe zuerst, wo sich zwei Bereiche überschneiden. Dort lassen sich Kandidaten ausschließen.',
-  subset: 'Suche zuerst nach einem Paar oder Drilling.',
-  chain: 'Suche zuerst nach einem Muster wie X-Wing oder XY-Wing.',
-  search: '',
-};
 const IN_HOUSE: Record<House['kind'], string> = {
   row: 'in dieser Zeile', column: 'in dieser Spalte', box: 'in diesem Block', region: 'in diesem Gebiet', diagonal: 'in dieser Diagonale', window: 'in diesem Fenster',
 };
+const SAME_HOUSE: Record<House['kind'], string> = {
+  row: 'in derselben Zeile', column: 'in derselben Spalte', box: 'im selben Block', region: 'im selben Gebiet', diagonal: 'auf derselben Diagonale', window: 'im selben Fenster',
+};
+const cells = (n: number) => (n === 2 ? 'zwei' : 'drei');
 
 export const de: Messages = {
   description: 'Sudoku in vielen Formen, allein, gemeinsam oder gegeneinander.',
@@ -58,9 +54,10 @@ export const de: Messages = {
   },
 
   solo: {
+    keepAwake: 'Bildschirm anlassen', awakeOn: 'Der Bildschirm bleibt beim Spielen an.', awakeOff: 'Der Bildschirm kann wieder ausgehen.', awakeRefused: 'Dein Gerät lässt den Bildschirm gerade nicht an, zum Beispiel wegen des Energiesparmodus.',
     notFound: 'Spiel nicht gefunden', notFoundBody: 'Vielleicht wurde es gelöscht oder auf einem anderen Gerät gespielt.',
     notSaving: 'Dieser Browser speichert deinen Spielstand nicht. Gib Speicherplatz frei oder verlasse den privaten Modus.',
-    fillIn: 'Eintragen',
+    fillIn: 'Eintragen', remove: 'Entfernen', fillAndRemove: 'Alle Notizen eintragen und entfernen', resetNotes: 'Notizen zurücksetzen',
     solvedIn: (time) => `Gelöst in ${time}`,
     best: 'Deine Bestzeit für diese Rätselart.',
     summary: (mistakes, hints) => `${count(mistakes, 'Fehler', 'Fehler')}, ${count(hints, 'Tipp', 'Tipps')}.`,
@@ -69,16 +66,29 @@ export const de: Messages = {
 
   hint: {
     wrong: (digit) => `${digit} ist hier falsch.`,
-    house: (digit, house, lead) =>
-      LEADS[lead] ? `${LEADS[lead]} Dann passt ${digit} ${IN_HOUSE[house]} nur in ein Feld.` : `${digit} passt ${IN_HOUSE[house]} nur in ein Feld.`,
-    cell: (digit, lead) => (LEADS[lead] ? `${LEADS[lead]} Dann passt in dieses Feld nur noch ${digit}.` : `In dieses Feld passt nur noch ${digit}.`),
+    missing: 'In den Notizen dieses Feldes fehlt eine Ziffer, die noch möglich ist.',
+    placed: 'Die durchgestrichenen Notizen sind überholt. Diese Ziffern stehen schon in derselben Zeile, Spalte oder einem anderen gemeinsamen Bereich.',
+    house: (digit, house, noted) => (noted ? `Nach deinen Notizen passt ${digit} ${IN_HOUSE[house]} nur in ein Feld.` : `${digit} passt ${IN_HOUSE[house]} nur in ein Feld.`),
+    cell: (digit, noted) => (noted ? `Nach deinen Notizen passt in dieses Feld nur noch ${digit}.` : `In dieses Feld passt nur noch ${digit}.`),
+    locked: (digit, house, shared) =>
+      `${digit} muss ${IN_HOUSE[house]} in einem der umrandeten Felder stehen. ${shared
+        ? `Sie liegen alle ${SAME_HOUSE[shared]}, also kann ${digit} dort sonst nirgends stehen.`
+        : `Felder, die mit ihnen allen eine Zeile, Spalte oder einen anderen Bereich teilen, scheiden dafür aus.`}`,
+    naked: (digits, house, size) =>
+      `In die ${cells(size)} umrandeten Felder passen nur ${digits}, damit sind diese dort vergeben. Kein anderes Feld ${IN_HOUSE[house]} kann sie enthalten.`,
+    hidden: (digits, house, size) =>
+      `${digits} passen ${IN_HOUSE[house]} nur in die ${cells(size)} umrandeten Felder. Etwas anderes kann dort also nicht stehen.`,
+    turbot: (digit) =>
+      `In mindestens einem umrandeten Feld steht ${digit}. Sonst müsste ${digit} in beiden getönten Feldern stehen, und die schließen sich gegenseitig aus. Felder, die mit beiden umrandeten einen Bereich teilen, scheiden für ${digit} also aus.`,
+    wing: (digit, a, b) =>
+      `Egal ob im getönten Feld ${a} oder ${b} steht: In einem der umrandeten Felder steht ${digit}. Felder, die mit beiden einen Bereich teilen, scheiden für ${digit} also aus.`,
     none: (digit) => `Hier hilft kein einfacher Schritt weiter. In dieses Feld gehört ${digit}.`,
   },
 
   board: {
     cell: (row, column, content) => `Zeile ${row}, Spalte ${column}: ${content}`,
     notes: (digits) => `Notizen ${digits}`,
-    empty: 'leer', given: 'vorgegeben', conflict: 'Konflikt', zoomIn: 'Vergrößern', zoomOut: 'Verkleinern',
+    empty: 'leer', given: 'vorgegeben', conflict: 'Konflikt', clue: 'umrandet', strike: (digits) => `durchgestrichen ${digits}`, zoomIn: 'Vergrößern', zoomOut: 'Verkleinern',
   },
 
   pad: {

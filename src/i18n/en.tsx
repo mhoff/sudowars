@@ -1,6 +1,5 @@
 import type { ComponentChildren } from 'preact';
 import type { House } from '../engine/layout';
-import type { Technique } from '../engine/logic';
 import type { Difficulty, ShapeId, SymbolSet } from '../engine/variants';
 import type { BrokerKind } from '../game/settings';
 import type { Theme } from '../game/themes';
@@ -10,16 +9,13 @@ type Node = ComponentChildren;
 
 const count = (n: number, one: string, other: string) => `${n} ${n === 1 ? one : other}`;
 
-const LEADS: Record<Technique, string> = {
-  single: '',
-  locked: 'Rule out candidates with a locked digit, then: ',
-  subset: 'Look for a pair or triple, then: ',
-  chain: 'Look for a wing pattern, then: ',
-  search: '',
-};
 const IN_HOUSE: Record<House['kind'], string> = {
   row: 'in this row', column: 'in this column', box: 'in this box', region: 'in this region', diagonal: 'in this diagonal', window: 'in this window',
 };
+const SAME_HOUSE: Record<House['kind'], string> = {
+  row: 'the same row', column: 'the same column', box: 'the same box', region: 'the same region', diagonal: 'the same diagonal', window: 'the same window',
+};
+const cells = (n: number) => (n === 2 ? 'two' : 'three');
 
 /**
  * The reference for all other languages. Texts with parts that vary are functions that return
@@ -70,9 +66,10 @@ export const en = {
   },
 
   solo: {
+    keepAwake: 'Keep screen on', awakeOn: 'The screen stays on while you play.', awakeOff: 'The screen can turn off again.', awakeRefused: 'Your device does not allow keeping the screen on right now, for example because of battery saver.',
     notFound: 'Game not found', notFoundBody: 'It may have been deleted, or it was played on another device.',
     notSaving: 'This browser is not saving your progress. Free up storage or leave private mode.',
-    fillIn: 'Fill it in',
+    fillIn: 'Fill it in', remove: 'Remove', fillAndRemove: 'Fill in all notes and remove', resetNotes: 'Reset its notes',
     solvedIn: (time: string) => `Solved in ${time}`,
     best: 'Your best time for this puzzle type.',
     summary: (mistakes: number, hints: number) => `${count(mistakes, 'mistake', 'mistakes')}, ${count(hints, 'hint', 'hints')}.`,
@@ -81,15 +78,30 @@ export const en = {
 
   hint: {
     wrong: (digit: string) => `${digit} is wrong here.`,
-    house: (digit: string, house: House['kind'], lead: Technique) => `${LEADS[lead]}${digit} fits only one cell ${IN_HOUSE[house]}.`,
-    cell: (digit: string, lead: Technique) => `${LEADS[lead]}${LEADS[lead] ? 'only' : 'Only'} ${digit} is left for this cell.`,
+    missing: 'The notes of this cell lack a digit that is still possible.',
+    placed: 'The crossed-out notes are out of date. Those digits are already in the same row, column or other area.',
+    house: (digit: string, house: House['kind'], noted: boolean) => `${noted ? 'Going by your notes, ' : ''}${digit} fits only one cell ${IN_HOUSE[house]}.`,
+    cell: (digit: string, noted: boolean) => (noted ? `Going by your notes, only ${digit} is left for this cell.` : `Only ${digit} is left for this cell.`),
+    /* The outlined cells and crossed-out notes are what the player sees on the board. */
+    locked: (digit: string, house: House['kind'], shared: House['kind'] | null) =>
+      `${digit} must be in one of the outlined cells ${IN_HOUSE[house]}. ${shared
+        ? `They are all in ${SAME_HOUSE[shared]}, so ${digit} can’t be anywhere else there.`
+        : `So it can’t be in a cell that shares a row, column or other area with all of them.`}`,
+    naked: (digits: string, house: House['kind'], size: number) =>
+      `The ${cells(size)} outlined cells can only hold ${digits}, so those are used up there. No other cell ${IN_HOUSE[house]} can have them.`,
+    hidden: (digits: string, house: House['kind'], size: number) =>
+      `${digits} fit only in the ${cells(size)} outlined cells ${IN_HOUSE[house]}, so nothing else can go there.`,
+    turbot: (digit: string) =>
+      `At least one outlined cell must be ${digit}: if neither were, both shaded cells would have to be, and those rule each other out. So ${digit} can’t be in a cell that shares an area with both outlined ones.`,
+    wing: (digit: string, a: string, b: string) =>
+      `Whether the shaded cell is ${a} or ${b}, one of the outlined cells must be ${digit}. So ${digit} can’t be in a cell that shares an area with both.`,
     none: (digit: string) => `No simple step here. This cell is ${digit}.`,
   },
 
   board: {
     cell: (row: number, column: number, content: string) => `Row ${row}, column ${column}: ${content}`,
     notes: (digits: string) => `notes ${digits}`,
-    empty: 'empty', given: 'given', conflict: 'conflict', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
+    empty: 'empty', given: 'given', conflict: 'conflict', clue: 'outlined', strike: (digits: string) => `crossed out ${digits}`, zoomIn: 'Zoom in', zoomOut: 'Zoom out',
   },
 
   /** The labels sit on narrow buttons. The `…Long` texts explain them and start with the label. */

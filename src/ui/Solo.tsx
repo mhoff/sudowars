@@ -4,9 +4,10 @@ import { findHint, type Hint } from '../engine/logic';
 import { bit } from '../engine/solver';
 import { symbolsOf } from '../engine/variants';
 import * as B from '../game/board';
-import { settings } from '../game/settings';
+import { settings, updateSettings } from '../game/settings';
 import { loadGame, recordSolve, storageFailed, storeGame, type SavedGame } from '../game/storage';
-import { t } from '../i18n';
+import { list, t } from '../i18n';
+import { canStayAwake, useWakeLock } from './awake';
 import { Board } from './Board';
 import { formatTime, Icon, Overlay, useTick } from './common';
 import { useNewGame } from './Home';
@@ -21,13 +22,21 @@ export function Solo({ id }: { id: string }) {
   return <SymbolStyle set={symbolsOf(initial.puzzle)}><SoloGame key={id} initial={initial} /></SymbolStyle>;
 }
 
-function hintText({ cell, value, reason }: Hint, values: number[], name: (v: number) => string): string {
+function hintText({ cell, digits, reason }: Hint, values: number[], name: (v: number) => string): string {
   const text = t().hint;
+  const names = list(digits.map(name));
   switch (reason.kind) {
     case 'wrong': return text.wrong(name(values[cell]));
-    case 'house': return text.house(name(value), reason.house, reason.lead);
-    case 'cell': return text.cell(name(value), reason.lead);
-    case 'none': return text.none(name(value));
+    case 'missing': return text.missing;
+    case 'placed': return text.placed;
+    case 'house': return text.house(names, reason.house, reason.noted);
+    case 'cell': return text.cell(names, reason.noted);
+    case 'locked': return text.locked(names, reason.house, reason.shared);
+    case 'naked': return text.naked(names, reason.house, reason.size);
+    case 'hidden': return text.hidden(names, reason.house, reason.size);
+    case 'turbot': return text.turbot(names);
+    case 'wing': return text.wing(names, name(reason.pivot[0]), name(reason.pivot[1]));
+    case 'none': return text.none(names);
   }
 }
 
@@ -83,7 +92,7 @@ function SoloGame({ initial }: { initial: SavedGame }) {
     setHint(null);
   };
 
-  const { showMistakes, tidyNotes } = settings.value;
+  const { showMistakes, tidyNotes, keepAwake } = settings.value;
   const actions = {
     value: (c: number, v: number) => {
       const wrong = v !== 0 && v !== puzzle.solution[c];
@@ -95,16 +104,25 @@ function SoloGame({ initial }: { initial: SavedGame }) {
     hint: () => {
       const wrong = board.values.findIndex((v, i) => v && v !== puzzle.solution[i]);
       const h: Hint | null = wrong >= 0
-        ? { cell: wrong, value: 0, area: [], reason: { kind: 'wrong' } }
-        : findHint(L, board.values, puzzle.solution);
+        ? { cell: wrong, value: 0, digits: [], area: [], clue: [], remove: [], notes: [], fills: false, show: [], reason: { kind: 'wrong' } }
+        : findHint(L, board.values, puzzle.solution, board.notes);
       if (!h) return;
       input.select(h.cell);
       setHint(h);
+      if (hint) return; // the same tip again, for a player who has scrolled or tapped elsewhere
       const g = { ...current.current, hints: game.hints + 1 };
       current.current = g;
       setGame(g);
     },
   };
+  // The icon alone does not explain itself, so say what a tap has done.
+  const [awakeNote, setAwakeNote] = useState(false);
+  useEffect(() => {
+    if (!awakeNote) return;
+    const timer = setTimeout(() => setAwakeNote(false), 4000);
+    return () => clearTimeout(timer);
+  }, [awakeNote, keepAwake]);
+  const awakeRefused = useWakeLock(keepAwake && running);
   const input = useBoardInput(L, board, actions, running);
 
   const bad = useMemo(() => {
@@ -112,6 +130,14 @@ function SoloGame({ initial }: { initial: SavedGame }) {
     if (showMistakes) board.values.forEach((v, i) => v && v !== puzzle.solution[i] && s.add(i));
     return s;
   }, [L, board.values, showMistakes]);
+  // A tip about notes shows the candidates it speaks of, even if the player has not noted them.
+  const shown = useMemo(() => {
+    if (!hint?.show.length) return board.notes;
+    const notes = board.notes.slice();
+    for (const [c, mask] of hint.show) notes[c] = mask;
+    return notes;
+  }, [board.notes, hint]);
+  const strike = useMemo(() => hint ? new Map(hint.remove) : undefined, [hint]);
   const stuck = !game.finished && B.isFull(board.values);
 
   return (
@@ -120,19 +146,23 @@ function SoloGame({ initial }: { initial: SavedGame }) {
         <a class="btn icon-only quiet" href="#/" aria-label={t().common.backToStart}><Icon name="back" /></a>
         <span class="what">{describe(puzzle)}</span>
         <span class="time">{formatTime(elapsed())}</span>
+        {!game.finished && canStayAwake && <button type="button" class="btn icon-only quiet" aria-label={t().solo.keepAwake} title={t().solo.keepAwake} aria-pressed={keepAwake} onClick={() => { updateSettings({ keepAwake: !keepAwake }); setAwakeNote(true); }}><Icon name="awake" /></button>}
         {!game.finished && <button type="button" class="btn icon-only quiet" aria-label={paused ? t().common.resume : t().common.pause} onClick={() => setRunning(paused)}><Icon name={paused ? 'play' : 'pause'} /></button>}
       </div>
       <div class="stage">
-        <Board L={L} givens={board.givens} values={paused ? board.values.map(() => 0) : board.values} notes={paused ? board.values.map(() => 0) : board.notes}
-          selected={input.selected} digit={paused ? 0 : input.digit} bad={paused ? new Set() : bad} onTap={input.tap} area={hint?.area} />
+        <Board L={L} givens={board.givens} values={paused ? board.values.map(() => 0) : board.values} notes={paused ? board.values.map(() => 0) : shown}
+          selected={input.selected} digit={paused ? 0 : input.digit} bad={paused ? new Set() : bad} onTap={input.tap} area={hint?.area} clue={paused ? undefined : hint?.clue} strike={paused ? undefined : strike} />
         {paused && <Overlay><h2>{t().common.paused}</h2><button type="button" class="btn primary big" onClick={() => setRunning(true)}>{t().common.resume}</button></Overlay>}
       </div>
       <aside class="side">
         <div class="message" aria-live="polite">
           {storageFailed.value ? <p class="error">{t().solo.notSaving}</p>
+            : awakeNote && !awakeRefused ? <p>{keepAwake ? t().solo.awakeOn : t().solo.awakeOff}</p>
             : hint ? (
-              <p>{hintText(hint, board.values, name)} {hint.value > 0 && <button type="button" class="link" onClick={() => actions.value(hint.cell, hint.value)}>{t().solo.fillIn}</button>}</p>
-            ) : stuck ? <p>{t().common.somethingWrong}</p> : null}
+              <p>{hintText(hint, board.values, name)} {hint.value > 0 && <button type="button" class="link" onClick={() => actions.value(hint.cell, hint.value)}>{t().solo.fillIn}</button>}
+                {hint.notes.length > 0 && <button type="button" class="link" onClick={() => update(B.setNotes(board, hint.notes))}>{hint.fills ? t().solo.fillAndRemove : hint.remove.length ? t().solo.remove : t().solo.resetNotes}</button>}</p>
+            ) : stuck ? <p>{t().common.somethingWrong}</p>
+            : awakeRefused ? <p>{t().solo.awakeRefused}</p> : null}
         </div>
         {game.finished ? (
           <div class="done">

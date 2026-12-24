@@ -27,6 +27,8 @@ export interface Settings {
   tidyNotes: boolean;
   /** Pick a digit first, then tap the cells it goes in. */
   digitFirst: boolean;
+  /** Solo only: rooms always keep the screen on. */
+  keepAwake: boolean;
   broker: BrokerConfig;
 }
 
@@ -39,7 +41,7 @@ export const DEFAULT_BROKER: BrokerConfig = {
 };
 
 const DEFAULTS: Settings = {
-  name: '', language: 'auto', theme: 'auto', showMistakes: true, tidyNotes: true, digitFirst: false, broker: DEFAULT_BROKER,
+  name: '', language: 'auto', theme: 'auto', showMistakes: true, tidyNotes: true, digitFirst: false, keepAwake: false, broker: DEFAULT_BROKER,
 };
 
 const stored = load<Partial<Settings>>('settings', {});

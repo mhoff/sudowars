@@ -71,10 +71,13 @@ describe.each(Object.entries(LANGUAGES))('%s', (_, { messages }) => {
     const { pad } = messages;
     for (const k of ['undo', 'redo', 'fill', 'clear'] as const) expect(pad[`${k}Long`].startsWith(pad[k])).toBe(true);
   });
-  it('builds hints for every technique', () => {
-    for (const lead of ['single', 'locked', 'subset', 'chain', 'search'] as const) {
-      const text = messages.hint.house('7', 'row', lead) + messages.hint.cell('7', lead);
-      expect(text).not.toMatch(/undefined| {2}/);
+  it('builds hints for every house and size', () => {
+    const { hint } = messages;
+    const houses = ['row', 'column', 'box', 'region', 'diagonal', 'window'] as const;
+    for (const h of houses) for (const x of [true, false]) {
+      const texts = [hint.house('7', h, x), hint.cell('7', x), hint.naked('2 und 5', h, 2), hint.hidden('1, 2 und 5', h, 3), hint.turbot('7'), hint.wing('7', '1', '2'),
+        hint.locked('7', h, null), ...houses.map((s) => hint.locked('7', h, s))];
+      for (const text of texts) expect(text).not.toMatch(/undefined|null| {2}/);
     }
   });
 });

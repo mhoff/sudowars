@@ -8,6 +8,7 @@ import { symbolsOf } from '../engine/variants';
 import type { BrokerConfig } from '../game/settings';
 import { messageOf } from '../errors';
 import { errorText, t } from '../i18n';
+import { useWakeLock } from './awake';
 import { BackTitle, Code, CopyButton, Segmented, Toggle } from './common';
 import { HostOffline, Reconnecting } from './Connection';
 import { leaveLobby } from './leaving';
@@ -20,21 +21,6 @@ import { bringBack, lastRoom, leaveRoom, movedRoom, resumeRoom, room, saveConfig
 
 export const playerName = (p: Player) => p.name || t().room.player(p.slot);
 export const slotColor = (slot: number) => ({ '--own': `var(--p${slot})` });
-
-/** Keeps the screen on: a sleeping host would take the match down with it. */
-function useWakeLock() {
-  useEffect(() => {
-    let lock: WakeLockSentinel | undefined;
-    let live = true;
-    const get = async () => {
-      if (document.hidden) return;
-      try { lock = await navigator.wakeLock?.request('screen'); if (!live) void lock?.release(); } catch { /* not allowed, e.g. low battery */ }
-    };
-    void get();
-    document.addEventListener('visibilitychange', get);
-    return () => { live = false; void lock?.release(); document.removeEventListener('visibilitychange', get); };
-  }, []);
-}
 
 export function RoomPage() {
   const r = room.value;
@@ -56,7 +42,7 @@ export function RoomPage() {
 }
 
 function InRoom({ r }: { r: Room }) {
-  useWakeLock();
+  useWakeLock(); // always, since a sleeping host would take the match down with it
   useEffect(() => { if (r.host) void findInviteBase(); }, []);
   const { client, host } = r;
   const st = client.state.value;

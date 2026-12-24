@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { generatePuzzle } from '../src/engine/generator';
 import { buildLayout, isValidSpec } from '../src/engine/layout';
 import { findHint, grade } from '../src/engine/logic';
-import { isUnique, solve } from '../src/engine/solver';
+import { bit, isUnique, solve } from '../src/engine/solver';
+import { fillNotes, newBoard, setNotes, setValue, type BoardState } from '../src/game/board';
 import { SHAPES } from '../src/engine/variants';
 
 const parse = (s: string) => [...s].map(Number);
@@ -73,14 +74,84 @@ describe('generator', () => {
 });
 
 describe('hints', () => {
-  it('always leads to the solution', () => {
-    const p = generatePuzzle({ shape: 'classic', n: 9, difficulty: 'expert', seed: 'hint' });
+  /** Follows every hint to the end, as a player would, and checks each claim against the solution. */
+  const follow = (req: Parameters<typeof generatePuzzle>[0], seen: Record<string, number> = {}) => {
+    const p = generatePuzzle(req);
     const L = buildLayout(p.spec);
-    const v = p.givens.slice();
-    for (let h; (h = findHint(L, v, p.solution)); ) {
-      expect(v[h.cell]).toBe(0);
-      v[h.cell] = h.value;
+    let b = newBoard(p.givens);
+    for (let h; (h = findHint(L, b.values, p.solution, b.notes)); ) {
+      const { reason } = h;
+      seen[reason.kind] = (seen[reason.kind] ?? 0) + 1;
+      for (const [c, mask] of h.remove) expect(mask & bit(p.solution[c])).toBe(0);
+      if (reason.kind === 'locked') for (const [, mask] of h.remove) expect(mask).toBe(bit(h.digits[0]));
+      if (reason.kind === 'naked' || reason.kind === 'hidden') {
+        expect(h.clue.map((c) => p.solution[c]).sort((x, y) => x - y)).toEqual(h.digits);
+        expect(h.digits.length).toBe(reason.size);
+        expect(h.clue.length).toBe(reason.size);
+      }
+      if (reason.kind === 'turbot' || reason.kind === 'wing') {
+        expect(h.clue.some((c) => p.solution[c] === h.digits[0])).toBe(true);
+        for (const [c] of h.remove) expect(h.clue.every((x) => L.peerSet[x].has(c))).toBe(true);
+      }
+      if (reason.kind === 'wing') expect(reason.pivot).toContain(p.solution[h.area[0]]);
+      const next: BoardState = h.value ? setValue(L, b, h.cell, h.value) : setNotes(b, h.notes);
+      expect(next).not.toBe(b); // every hint moves the game on
+      b = next;
     }
-    expect(v).toEqual(p.solution);
+    expect(b.values).toEqual(p.solution);
+    return seen;
+  };
+
+  it('leads to the solution and is right at every step, on every shape', () => {
+    const seen: Record<string, number> = {};
+    for (const { id, sizes } of SHAPES) for (const { n, difficulties } of sizes) if (n <= 9)
+      for (const seed of ['a', 'b']) follow({ shape: id, n, difficulty: difficulties.at(-1)!, seed }, seen);
+    expect(Object.keys(seen)).toEqual(expect.arrayContaining(['house', 'cell', 'locked', 'naked', 'hidden', 'turbot', 'wing']));
+  }, 60_000);
+
+  // The top row can only take 7, 8 and 9 in its last three cells, which rules them out in the rest of box 3.
+  const board = () => {
+    const solution = parse('123456789456789123789123456214365897365897214897214365531642978642978531978531642');
+    const values = solution.map((v, i) => ([3, 4, 5, 9, 10, 11, 18, 19, 20].includes(i) ? v : 0));
+    return { solution, values };
+  };
+
+  it('explains why candidates can go, before it fills in a digit', () => {
+    const { solution, values } = board();
+    const h = findHint(classic, values, solution)!;
+    expect(h).toMatchObject({ value: 0, fills: true, reason: { kind: 'locked', house: 'row', shared: 'box' }, clue: [6, 7, 8] });
+    expect(h.remove.every(([c, mask]) => [15, 16, 17, 24, 25, 26].includes(c) && mask === bit(h.digits[0]))).toBe(true);
+    const after = setNotes(newBoard(values), h.notes);
+    expect(after.notes.filter(Boolean).length).toBe(values.filter((v) => !v).length);
+    const again = findHint(classic, values, solution, after.notes)!;
+    expect(again.fills).toBe(false);
+    expect(again.digits).not.toEqual(h.digits);
+  });
+
+  it('does not take a few scattered notes for the only candidates', () => {
+    const { solution, values } = board();
+    const notes = values.map(() => 0);
+    notes[80] = bit(solution[80]);
+    notes[70] = bit(solution[70] % 9 + 1);
+    expect(findHint(classic, values, solution, notes)!.reason.kind).toBe('locked');
+  });
+
+  it('points out full notes that lack the right digit or are out of date', () => {
+    const { solution, values } = board();
+    const { notes } = fillNotes(classic, newBoard(values));
+    const lacking = notes.with(80, notes[80] & ~bit(solution[80]));
+    expect(findHint(classic, values, solution, lacking)).toMatchObject({ cell: 80, value: 0, reason: { kind: 'missing' }, notes: [[80, notes[80]]] });
+    const stale = notes.with(6, notes[6] | bit(values[3]));
+    expect(findHint(classic, values, solution, stale)).toMatchObject({ reason: { kind: 'placed' }, remove: [[6, bit(values[3])]], notes: [[6, notes[6]]] });
+    const one = notes.with(80, bit(solution[80]));
+    expect(findHint(classic, values, solution, one)).toMatchObject({ cell: 80, value: solution[80], reason: { kind: 'cell', noted: true } });
+  });
+
+  it('keeps other notes when one cell has none', () => {
+    const { solution, values } = board();
+    const { notes } = fillNotes(classic, newBoard(values));
+    const h = findHint(classic, values, solution, notes.with(40, 0))!;
+    expect(h.fills).toBe(false);
+    expect(h.notes.length).toBe(h.remove.length);
   });
 });

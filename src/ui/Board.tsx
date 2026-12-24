@@ -23,21 +23,27 @@ export interface BoardProps {
   pending?: Record<number, number>;
   flash?: { kind: string; cell: number; by: number; id: number } | null;
   area?: number[];
+  /** Cells to outline, brought into view if the board is zoomed in. */
+  clue?: number[];
+  /** Notes to strike out, as a bitmask per cell. */
+  strike?: Map<number, number>;
 }
 
 interface CellProps {
   i: number; row: number; col: number; n: number;
-  value: number; note: number; digit: number;
+  value: number; note: number; digit: number; strike: number;
   cls: string; owner: number; watcher: number; tab: boolean; flash: number;
 }
 
 const Cell = memo(function Cell(p: CellProps) {
   const symbols = useSymbols();
-  const marks = p.value ? '' : [...Array(p.n).keys()].filter((k) => p.note & (1 << k)).map((k) => symbolName(k + 1, symbols)).join(', ');
+  const names = (mask: number) => [...Array(p.n).keys()].filter((k) => mask & (1 << k)).map((k) => symbolName(k + 1, symbols)).join(', ');
+  const marks = p.value ? '' : names(p.note);
   const text = t().board;
   const content = [
     p.value ? symbolName(p.value, symbols) : marks ? text.notes(marks) : text.empty,
-    p.cls.includes('given') && text.given, p.cls.includes('bad') && text.conflict,
+    p.cls.includes('given') && text.given, p.cls.includes('bad') && text.conflict, p.cls.includes('clue') && text.clue,
+    p.strike && text.strike(names(p.strike)),
   ].filter(Boolean).join(', ');
   return (
     <button
@@ -49,7 +55,7 @@ const Cell = memo(function Cell(p: CellProps) {
       {p.value ? <span class="digit"><Sym v={p.value} /></span> : p.note ? (
         <span class="notes">
           {[...Array(p.n).keys()].map((k) => (
-            <span key={k} class={p.digit === k + 1 ? 'hot' : ''}>{p.note & (1 << k) ? <Sym v={k + 1} /> : ''}</span>
+            <span key={k} class={p.strike & (1 << k) ? 'gone' : p.digit === k + 1 ? 'hot' : ''}>{p.note & (1 << k) ? <Sym v={k + 1} /> : ''}</span>
           ))}
         </span>
       ) : null}
@@ -88,6 +94,10 @@ export function Board(p: BoardProps) {
     if (scale > 1) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [p.selected]);
 
+  useEffect(() => {
+    if (scale > 1 && p.clue?.length) frame.current?.querySelector(`[data-i="${p.clue[0]}"]`)?.scrollIntoView({ block: 'center', inline: 'center' });
+  }, [p.clue]);
+
   const peers = p.selected >= 0 ? L.peerSet[p.selected] : undefined;
   const area = p.area && new Set(p.area);
 
@@ -109,13 +119,14 @@ export function Board(p: BoardProps) {
             const watcher = p.watchers?.get(i) ?? 0;
             const cls = ['cell',
               p.givens[i] ? 'given' : '', L.shaded[i] ? 'shaded' : '', owner ? 'owned' : '', watcher ? 'watched' : '', pend ? 'pend' : '',
-              peers?.has(i) ? 'peer' : '', area?.has(i) ? 'area' : '',
+              peers?.has(i) ? 'peer' : '', area?.has(i) ? 'area' : '', p.clue?.includes(i) ? 'clue' : '',
               p.digit && value === p.digit ? 'same' : '', p.bad.has(i) ? 'bad' : '', i === p.selected ? 'sel' : '',
             ].filter(Boolean).join(' ');
             return (
               <Cell
                 key={i} i={i} row={row} col={L.col[i]} n={L.n} value={value} note={p.notes[i]} cls={cls} owner={owner} watcher={watcher}
                 digit={p.digit && p.notes[i] & bit(p.digit) ? p.digit : 0}
+                strike={p.strike?.get(i) ?? 0}
                 tab={i === (p.selected < 0 ? 0 : p.selected)}
                 flash={p.flash?.cell === i ? p.flash.id : 0}
               />

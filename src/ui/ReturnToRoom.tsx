@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
+import { t } from '../i18n';
+import { Code } from './common';
 import { askToLeaveRoom } from './leaving';
 import { go } from './router';
 import { lastRoom, resumeRoom, room, type RoomRecord } from './session';
@@ -19,10 +21,10 @@ export function ReturnToRoom() {
   const leave = () => askToLeaveRoom({ hosting, code: code ?? '', last, then: () => setLast(null) });
   return (
     <div class="notice return">
-      <p>{hosting ? 'You are hosting' : 'You are still in'} {code ? <>room <span class="code">{code}</span></> : 'a match'}.</p>
+      <p>{(hosting ? t().room.hosting : t().room.stillIn)(code && <Code>{code}</Code>)}</p>
       <div class="row">
-        <button type="button" class="btn primary" onClick={() => { if (r || resumeRoom(last!)) go('room'); }}>Return</button>
-        <button type="button" class="btn quiet" onClick={leave}>{hosting ? 'Close room' : 'Leave room'}</button>
+        <button type="button" class="btn primary" onClick={() => { if (r || resumeRoom(last!)) go('room'); }}>{t().room.return}</button>
+        <button type="button" class="btn quiet" onClick={leave}>{hosting ? t().room.close : t().room.leave}</button>
       </div>
     </div>
   );

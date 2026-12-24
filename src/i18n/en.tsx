@@ -1,0 +1,261 @@
+import type { ComponentChildren } from 'preact';
+import type { House } from '../engine/layout';
+import type { Technique } from '../engine/logic';
+import type { Difficulty, ShapeId } from '../engine/variants';
+import type { BrokerKind } from '../game/settings';
+import type { Mode } from '../match/protocol';
+
+type Node = ComponentChildren;
+
+const count = (n: number, one: string, other: string) => `${n} ${n === 1 ? one : other}`;
+
+const LEADS: Record<Technique, string> = {
+  single: '',
+  locked: 'Rule out candidates with a locked digit, then: ',
+  subset: 'Look for a pair or triple, then: ',
+  chain: 'Look for a wing pattern, then: ',
+  search: '',
+};
+const IN_HOUSE: Record<House['kind'], string> = {
+  row: 'in this row', column: 'in this column', box: 'in this box', region: 'in this region', diagonal: 'in this diagonal', window: 'in this window',
+};
+
+/**
+ * The reference for all other languages. Texts with parts that vary are functions that return
+ * the whole sentence, because word order and grammar differ between languages.
+ */
+export const en = {
+  description: 'Sudoku in many shapes, alone, together or against each other.',
+
+  common: {
+    cancel: 'Cancel', close: 'Close', back: 'Back', pause: 'Pause', resume: 'Resume', paused: 'Paused', tryAgain: 'Try again',
+    copied: 'Copied', copyFailed: 'Copy failed', backToStart: 'Back to start',
+    somethingWrong: 'The board is full, but something is wrong. Keep looking.',
+  },
+
+  nav: { solo: 'Solo', multi: 'Multiplayer', settings: 'Settings' },
+  update: { ready: 'A new version is ready.', apply: 'Update now' },
+
+  shapes: {
+    classic: { name: 'Classic', rule: 'Every row, column and box holds each digit once.' },
+    jigsaw: { name: 'Jigsaw', rule: 'Irregular regions replace the boxes.' },
+    diagonal: { name: 'Diagonal', rule: 'Both long diagonals also hold each digit once.' },
+    windoku: { name: 'Windoku', rule: 'Four shaded windows also hold each digit once.' },
+    twin: { name: 'Twin', rule: 'Two 9×9 grids share one box.' },
+    samurai: { name: 'Samurai', rule: 'Five 9×9 grids overlap at the corners.' },
+  } satisfies Record<ShapeId, { name: string; rule: string }>,
+
+  /** As used within a sentence. */
+  difficulties: { easy: 'easy', medium: 'medium', hard: 'hard', expert: 'expert', extreme: 'extreme' } satisfies Record<Difficulty, string>,
+
+  puzzle: {
+    shape: 'Shape', size: 'Size', difficulty: 'Difficulty', symbols: 'Symbols', digits: 'Digits', ornaments: 'Christmas ornaments',
+    christmas: 'Christmas',
+    grids: (n: number) => `${n} grids`,
+    creating: 'Creating puzzle…',
+    failed: (why: string) => `Could not create a puzzle: ${why}`,
+  },
+
+  ornaments: ['Star', 'Tree', 'Bauble', 'Candy cane', 'Snowflake', 'Gift', 'Bell', 'Snowman', 'Candle', 'Stocking', 'Gingerbread man', 'Holly', 'Mitten', 'Santa hat', 'Reindeer', 'Wreath'],
+
+  home: {
+    continue: 'Continue', newPuzzle: 'New puzzle', start: 'Start puzzle',
+    progress: (filled: string, time: string) => `${filled} filled, ${time}`,
+    deleteGame: (game: string) => `Delete ${game}`,
+    deleteTitle: 'Delete this game?', deleteBody: 'Its progress cannot be restored.', delete: 'Delete',
+    record: (solved: number, best: string | null) => `Solved ${solved}×${best ? `, best ${best}` : ''}`,
+  },
+
+  solo: {
+    notFound: 'Game not found', notFoundBody: 'It may have been deleted, or it was played on another device.',
+    notSaving: 'This browser is not saving your progress. Free up storage or leave private mode.',
+    fillIn: 'Fill it in',
+    solvedIn: (time: string) => `Solved in ${time}`,
+    best: 'Your best time for this puzzle type.',
+    summary: (mistakes: number, hints: number) => `${count(mistakes, 'mistake', 'mistakes')}, ${count(hints, 'hint', 'hints')}.`,
+    again: 'Another like this', different: 'Choose a different puzzle',
+  },
+
+  hint: {
+    wrong: (digit: string) => `${digit} is wrong here.`,
+    house: (digit: string, house: House['kind'], lead: Technique) => `${LEADS[lead]}${digit} fits only one cell ${IN_HOUSE[house]}.`,
+    cell: (digit: string, lead: Technique) => `${LEADS[lead]}${LEADS[lead] ? 'only' : 'Only'} ${digit} is left for this cell.`,
+    none: (digit: string) => `No simple step here. This cell is ${digit}.`,
+  },
+
+  board: {
+    cell: (row: number, column: number, content: string) => `Row ${row}, column ${column}: ${content}`,
+    notes: (digits: string) => `notes ${digits}`,
+    empty: 'empty', given: 'given', conflict: 'conflict', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
+  },
+
+  /** The labels sit on narrow buttons. The `…Long` texts explain them and start with the label. */
+  pad: {
+    undo: 'Undo', undoLong: 'Undo', redo: 'Redo', redoLong: 'Redo', erase: 'Erase', notes: 'Notes',
+    fill: 'Fill', fillLong: 'Fill: pencil in every possible digit', clear: 'Clear', clearLong: 'Clear: erase all notes', hint: 'Hint',
+  },
+
+  brokers: {
+    peerjs: { name: 'PeerJS', about: 'Fastest to connect. Uses the public PeerJS server or your own.' },
+    nostr: { name: 'Nostr relays', about: 'No single server. Handshakes go through public relays.' },
+    mqtt: { name: 'MQTT', about: 'Handshakes go through any MQTT broker with WebSocket support.' },
+    torrent: { name: 'BitTorrent trackers', about: 'Handshakes go through WebTorrent trackers.' },
+    manual: { name: 'No broker', about: 'Swap codes by QR or chat. Works offline on a shared network, hotspot or Bluetooth tethering.' },
+    local: { name: 'This browser', about: 'Two windows on one device.' },
+  } satisfies Record<BrokerKind, { name: string; about: string }>,
+
+  multi: {
+    title: 'Multiplayer', yourName: 'Your name', namePlaceholder: 'Shown to other players',
+    connectThrough: 'Connect through', serverSettings: 'Server settings',
+    openTitle: 'Open a room', openBody: 'You pick the puzzle and the mode. Up to 8 players.', open: 'Open a room', opening: 'Opening room…',
+    joinTitle: 'Join a room', joinBody: 'Use the same connection type as the host, or just open their invite link.',
+    roomCode: 'Room code', join: 'Join',
+    invited: 'You are invited', incomplete: 'This invite is incomplete', incompleteBody: 'Ask the host to send the link again.', enterCode: 'Enter a code instead',
+    joinRoom: (code: Node): Node => <>Join room {code}</>,
+    connectsThrough: (broker: string, servers: string) => `Connects through ${broker}${servers && `: ${servers}`}.`,
+    answerTitle: 'Answer an invite', answerBody: "Paste or scan the host's invite code. You get a reply code to send back.",
+    inviteCode: 'Invite code', createReply: 'Create reply',
+    replyTitle: 'Send this reply to the host', replyBody: 'The match opens here as soon as the host enters it. Keep this page open.', copyReply: 'Copy reply code',
+  },
+
+  qr: { label: 'QR code with the invite', scan: 'Scan QR code', stop: 'Stop camera', failed: 'The camera could not be opened.' },
+
+  room: {
+    title: (code: Node): Node => (code ? <>Room {code}</> : 'Your room'),
+    returning: 'Returning to your room…',
+    returningTo: (code: Node): Node => <>Returning to room {code}…</>,
+    returningBody: 'The host may be away for a moment. You will be connected as soon as they are back.',
+    joining: (code: Node): Node => (code ? <>Joining room {code}…</> : 'Joining the match…'),
+    joiningBody: 'This can take up to half a minute.',
+    closedByHost: 'The host closed this room', couldNotJoin: 'Could not join', reconnecting: 'Reconnecting…',
+    notReachable: (why: string) => `Others cannot join yet. ${why} Trying again…`,
+    hosting: (code: Node): Node => (code ? <>You are hosting room {code}.</> : 'You are hosting a match.'),
+    stillIn: (code: Node): Node => (code ? <>You are still in room {code}.</> : 'You are still in a match.'),
+    return: 'Return', close: 'Close room', leave: 'Leave room', you: 'you',
+    player: (slot: number) => `Player ${slot}`,
+    onlyThisDevice: 'Invite links from here only open on this device. To invite others, start the server with “npm run lan”.',
+    openHere: 'Open this link in another window of this browser.', shareCode: 'Others can scan this, open the link or type the code.',
+    copyLink: 'Copy invite link',
+    ownInvite: 'Each player needs their own invite.', invitePlayer: 'Invite a player', preparing: 'Preparing invite…',
+    step1: '1. Let the other player scan this, or send them the link.', step2: '2. Enter the reply code they get.',
+    replyCode: 'Reply code', connect: 'Connect', connecting: 'Connecting…',
+    mode: 'Mode', penalty: 'Wrong digit costs', points: (n: number) => (n ? count(n, 'point', 'points') : 'Nothing'),
+    lockout: 'and locks you out for', nobodyYet: 'Nobody else is here yet. You can start now, and others can join later.',
+    start: 'Start match', waiting: 'Waiting for the host to start.', puzzle: (puzzle: string) => `Puzzle: ${puzzle}`,
+  },
+
+  modes: {
+    coop: { name: 'Together', about: 'One shared board, shared notes. Solve it as a team.' },
+    race: { name: 'Race', about: 'Same puzzle, private boards. First to solve all of it wins.' },
+    claim: { name: 'Conquest', about: 'Solve a cell and it is yours, revealed to everyone. Most cells wins.' },
+  } satisfies Record<Mode, { name: string; about: string }>,
+
+  rules: {
+    coop: (marked: boolean): string => (marked ? 'Mistakes are marked right away.' : 'Mistakes are not marked.'),
+    race: 'A full board with a mistake does not count. You are told that something is wrong, but not where.',
+    claim: (points: number, seconds: number) => {
+      const cost = [points > 0 && `costs ${count(points, 'point', 'points')}`, seconds > 0 && `locks you out for ${seconds} seconds`].filter(Boolean);
+      return `A wrong digit ${cost.length ? cost.join(' and ') : 'has no penalty'}.`;
+    },
+  },
+
+  /** Where a player is named, null stands for the reader. */
+  match: {
+    you: 'You', someone: 'Someone', offline: '(offline)',
+    pauseAll: 'Pause for everyone', resumeAll: 'Resume for everyone', invite: 'Invite players',
+    pausedBy: (name: string | null) => `${name ?? 'You'} paused the match.`,
+    resumedBy: (name: string | null) => `${name ?? 'You'} resumed the match`,
+    took: (name: string | null) => `${name ?? 'You'} took a cell.`,
+    missed: (name: string | null) => `${name ?? 'You'} missed.`,
+    locked: (seconds: number) => `Wrong digit. Locked for ${seconds} s.`,
+    reconnecting: 'Connection lost. Reconnecting…',
+    needInvite: 'Ask for a new invite to get your seat back.', answerInvite: 'Answer an invite',
+    seatKept: 'Players who lost their connection get their seat back.',
+    solvedTogether: (time: string) => `Solved together in ${time}`, solvedIn: (time: string) => `Solved in ${time}.`,
+    ended: 'Match ended', noWinner: 'Match ended without a winner',
+    draw: (names: string) => `Draw between ${names}`,
+    wins: (name: string | null): string => (name === null ? 'You win' : `${name} wins`),
+    player: 'Player', points: 'Points', misses: 'Misses',
+    again: 'Play again', change: 'Change puzzle or mode', hostCanStart: 'The host can start another match.',
+  },
+
+  leaving: {
+    closeTitle: (code: string) => (code ? `Close room ${code}?` : 'Close your room?'),
+    leaveTitle: (code: string) => (code ? `Leave room ${code}?` : 'Leave this room?'),
+    closeBody: 'This ends the room for everyone in it.', leaveBody: 'The others can go on without you.',
+    keepOpen: 'Keep the room open and go back', stayIn: 'Stay in the room and go back',
+    matchTitle: 'Leave this match?',
+    pause: 'Pause and go back', stayPaused: 'Stay paused and go back',
+    pauseAlone: 'You can return to it later.', pauseHint: 'The match waits for everyone. You can return to it later.',
+    end: 'End match', endHint: 'Stops the match but keeps the room open.',
+    closeAlone: 'Ends the match and the room.', closeHint: 'Ends the match and the room for everyone.', leaveHint: 'The others play on without you.',
+    stillHosting: (code: string) => (code ? `You are still hosting room ${code}` : 'You are still hosting your room'),
+    stillIn: (code: string) => (code ? `You are still in room ${code}` : 'You are still in a room'),
+    oneRoom: 'You can only be in one room at a time.', returnToRoom: 'Return to that room',
+    closeAndGo: 'Close it and continue', closeAndGoHint: 'Ends that room for everyone in it.',
+    leaveAndGo: 'Leave it and continue',
+  },
+
+  settings: {
+    display: 'Display', language: 'Language', automatic: 'Automatic',
+    automaticLanguage: (name: Node): Node => <>Automatic ({name})</>,
+    appearance: 'Appearance', light: 'Light', dark: 'Dark',
+    playing: 'Playing',
+    showMistakes: 'Mark mistakes right away', showMistakesHint: 'When off, only repeated digits are marked.',
+    tidyNotes: 'Tidy up notes', tidyNotesHint: 'Placing a digit removes it from notes in the same row, column and box.',
+    digitFirst: 'Pick the digit first', digitFirstHint: 'Choose a digit, then tap every cell it goes in.',
+    servers: 'Servers',
+    serversBody: (link: (label: string) => Node): Node => <>Used by the connection type you choose under {link('Multiplayer')}. Leave a field empty for the public servers. Invite links include your addresses.</>,
+    notSaved: (address: string) => `Not saved: “${address}” is not a valid address.`,
+    example: (address: string) => `Example: ${address}`,
+    peerServer: 'PeerJS server',
+    relays: { nostr: 'Nostr relays', mqtt: 'MQTT brokers', torrent: 'BitTorrent trackers' },
+    relayHint: 'One address per line, starting with wss://', socketHint: 'One WebSocket address per line, starting with wss://',
+    firewall: 'STUN and TURN',
+    stun: 'STUN servers', stunHint: 'Help devices on different networks find each other. Not needed on a shared network.',
+    turn: 'TURN server', turnHint: (address: string) => `Relays traffic when a direct connection is impossible. Example: ${address}`,
+    turnUser: 'TURN user name', turnPass: 'TURN password', turnPassHint: 'Stored on this device and never put in invite links.',
+    reset: 'Reset servers',
+    keyboard: 'Keyboard',
+    keys: [
+      ['Arrows', 'Move'], ['1–9, A–G', 'Enter a digit'], ['Shift + digit', 'Enter a note'], ['N or Space', 'Switch notes on or off'],
+      ['Backspace', 'Erase'], ['H', 'Hint'], ['Ctrl + Z, Ctrl + Y', 'Undo, redo'],
+    ],
+    localFirst: 'Sudowars is local-first: your games, settings and best times stay on this device, and nothing is stored on a server. Only multiplayer uses servers, to connect the players with each other.',
+    about: 'About', license: 'Sudowars is open source under the MIT License.', source: 'Source code on GitHub', licenses: 'Third-party licenses',
+  },
+
+  licenses: {
+    title: 'Third-party licenses', body: 'Sudowars is built with the open source packages and fonts below. Open one to read its license.',
+    failed: 'The list could not be loaded. Check your connection and reload the page.', loading: 'Loading…', back: 'Back to settings',
+  },
+
+  /** Keys travel between devices, so rename them with care. */
+  errors: {
+    noSuchRoom: 'No game found with that code. Check the code and that the host is still online.',
+    codeInUse: 'That room code is already in use. Open a new room.',
+    brokerLost: 'Lost the connection to the broker.',
+    brokerUnreachable: 'The broker could not be reached.',
+    brokerSilent: 'The broker did not answer.',
+    hostSilent: 'The host did not answer. A firewall may be blocking the connection.',
+    noWebRtc: 'This browser does not support peer-to-peer connections.',
+    notOnRelays: 'No game found with that code through these relays.',
+    noWindow: 'No open window is hosting this room.',
+    needsHttps: 'This connection type needs HTTPS. Use PeerJS or “No broker” instead.',
+    noRoomCodes: 'Manual pairing has no room codes.',
+    codeIncomplete: 'That code is incomplete. Copy all of it and try again.',
+    gotReplyCode: 'That is a reply code. Paste the invite code from the host.',
+    gotInviteCode: 'That is an invite code. Paste the reply code from the other player.',
+    devicesUnreachable: 'The devices could not reach each other. Put both on the same network and try again.',
+    connectionLost: 'The connection to the host was lost.',
+    connectionFailed: 'Connection failed.',
+    cancelled: 'Cancelled',
+    differentVersion: 'The host runs a different version of Sudowars. Reload both devices.',
+    invalidRequest: 'Invalid request.',
+    roomFull: 'This room is full.',
+    puzzleUnavailable: 'That puzzle type is not available.',
+    generatorFailed: 'The puzzle generator failed to load.',
+  },
+};
+
+export type Messages = typeof en;

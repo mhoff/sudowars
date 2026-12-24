@@ -1,5 +1,6 @@
 import { signal } from '@preact/signals';
 import { registerSW } from 'virtual:pwa-register';
+import { t } from '../i18n';
 import { ConfirmDialog } from './common';
 import { Home } from './Home';
 import { Licenses } from './Licenses';
@@ -24,13 +25,13 @@ export function App() {
       <header class={inMatch ? 'top compact' : 'top'}>
         <h1><a href="#/"><img src="./icon.svg" alt="" width="32" height="32" />Sudowars</a></h1>
         <nav>
-          {tab('#/', 'Solo', !multi && !settings)}
-          {tab(room.value ? '#/room' : '#/multi', 'With others', multi)}
-          {tab('#/settings', 'Settings', settings)}
+          {tab('#/', t().nav.solo, !multi && !settings)}
+          {tab(room.value ? '#/room' : '#/multi', t().nav.multi, multi)}
+          {tab('#/settings', t().nav.settings, settings)}
         </nav>
       </header>
       {updateReady.value && !inMatch && !room.value && (
-        <p class="notice update">A new version is ready. <button type="button" class="link" onClick={() => applyUpdate(true)}>Update now</button></p>
+        <p class="notice update">{t().update.ready} <button type="button" class="link" onClick={() => applyUpdate(true)}>{t().update.apply}</button></p>
       )}
       {page === 'play' ? <Solo id={id} /> : page === 'multi' ? <Multi /> : page === 'join' ? <Join /> : page === 'room' ? <RoomPage /> : page === 'settings' ? <SettingsPage /> : page === 'licenses' ? <Licenses /> : <Home />}
       <ConfirmDialog />

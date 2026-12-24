@@ -6,56 +6,57 @@ export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'expert', '
 
 export type ShapeId = 'classic' | 'jigsaw' | 'diagonal' | 'windoku' | 'twin' | 'samurai';
 
+/** Names and rules are in src/i18n. */
 export interface Shape {
   id: ShapeId;
-  name: string;
-  rule: string;
-  sizes: { n: number; label: string; difficulties: Difficulty[] }[];
+  /** Number of overlapping grids, if more than one. */
+  grids?: number;
+  sizes: { n: number; difficulties: Difficulty[] }[];
 }
 
 const upTo = (d: Difficulty) => DIFFICULTIES.slice(0, DIFFICULTIES.indexOf(d) + 1);
 
 export const SHAPES: Shape[] = [
   {
-    id: 'classic', name: 'Classic', rule: 'Every row, column and box holds each digit once.',
+    id: 'classic',
     sizes: [
-      { n: 4, label: '4×4', difficulties: upTo('medium') },
-      { n: 6, label: '6×6', difficulties: upTo('medium') },
-      { n: 8, label: '8×8', difficulties: upTo('extreme') },
-      { n: 9, label: '9×9', difficulties: upTo('extreme') },
-      { n: 10, label: '10×10', difficulties: upTo('extreme') },
-      { n: 12, label: '12×12', difficulties: upTo('extreme') },
-      { n: 16, label: '16×16', difficulties: upTo('extreme') },
+      { n: 4, difficulties: upTo('medium') },
+      { n: 6, difficulties: upTo('medium') },
+      { n: 8, difficulties: upTo('extreme') },
+      { n: 9, difficulties: upTo('extreme') },
+      { n: 10, difficulties: upTo('extreme') },
+      { n: 12, difficulties: upTo('extreme') },
+      { n: 16, difficulties: upTo('extreme') },
     ],
   },
   {
-    id: 'jigsaw', name: 'Jigsaw', rule: 'Irregular regions replace the boxes.',
+    id: 'jigsaw',
     sizes: [
-      { n: 5, label: '5×5', difficulties: upTo('medium') },
-      { n: 6, label: '6×6', difficulties: upTo('hard') },
-      { n: 7, label: '7×7', difficulties: upTo('hard') },
-      { n: 8, label: '8×8', difficulties: upTo('extreme') },
-      { n: 9, label: '9×9', difficulties: upTo('extreme') },
+      { n: 5, difficulties: upTo('medium') },
+      { n: 6, difficulties: upTo('hard') },
+      { n: 7, difficulties: upTo('hard') },
+      { n: 8, difficulties: upTo('extreme') },
+      { n: 9, difficulties: upTo('extreme') },
     ],
   },
   {
-    id: 'diagonal', name: 'Diagonal', rule: 'Both long diagonals also hold each digit once.',
+    id: 'diagonal',
     sizes: [
-      { n: 6, label: '6×6', difficulties: upTo('medium') },
-      { n: 9, label: '9×9', difficulties: upTo('extreme') },
+      { n: 6, difficulties: upTo('medium') },
+      { n: 9, difficulties: upTo('extreme') },
     ],
   },
   {
-    id: 'windoku', name: 'Windoku', rule: 'Four shaded windows also hold each digit once.',
-    sizes: [{ n: 9, label: '9×9', difficulties: upTo('extreme') }],
+    id: 'windoku',
+    sizes: [{ n: 9, difficulties: upTo('extreme') }],
   },
   {
-    id: 'twin', name: 'Twin', rule: 'Two 9×9 grids share one box.',
-    sizes: [{ n: 9, label: '2 grids', difficulties: upTo('extreme') }],
+    id: 'twin', grids: 2,
+    sizes: [{ n: 9, difficulties: upTo('extreme') }],
   },
   {
-    id: 'samurai', name: 'Samurai', rule: 'Five 9×9 grids overlap at the corners.',
-    sizes: [{ n: 9, label: '5 grids', difficulties: upTo('extreme') }],
+    id: 'samurai', grids: 5,
+    sizes: [{ n: 9, difficulties: upTo('extreme') }],
   },
 ];
 

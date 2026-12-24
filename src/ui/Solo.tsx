@@ -5,6 +5,7 @@ import { bit } from '../engine/solver';
 import * as B from '../game/board';
 import { settings } from '../game/settings';
 import { loadGame, recordSolve, storageFailed, storeGame, type SavedGame } from '../game/storage';
+import { t } from '../i18n';
 import { Board } from './Board';
 import { formatTime, Icon, Overlay, useTick } from './common';
 import { useNewGame } from './Home';
@@ -15,8 +16,18 @@ import { SymbolStyle, symbolName } from './Symbols';
 
 export function Solo({ id }: { id: string }) {
   const initial = useMemo(() => loadGame(id), [id]);
-  if (!initial) return <main class="page"><h2>Game not found</h2><p>It may have been deleted, or it was played on another device.</p><a class="btn" href="#/">Back to start</a></main>;
+  if (!initial) return <main class="page"><h2>{t().solo.notFound}</h2><p>{t().solo.notFoundBody}</p><a class="btn" href="#/">{t().common.backToStart}</a></main>;
   return <SymbolStyle christmas={!!initial.puzzle.christmas}><SoloGame key={id} initial={initial} /></SymbolStyle>;
+}
+
+function hintText({ cell, value, reason }: Hint, values: number[], name: (v: number) => string): string {
+  const text = t().hint;
+  switch (reason.kind) {
+    case 'wrong': return text.wrong(name(values[cell]));
+    case 'house': return text.house(name(value), reason.house, reason.lead);
+    case 'cell': return text.cell(name(value), reason.lead);
+    case 'none': return text.none(name(value));
+  }
 }
 
 function SoloGame({ initial }: { initial: SavedGame }) {
@@ -82,9 +93,9 @@ function SoloGame({ initial }: { initial: SavedGame }) {
     redo: () => update(B.redo(board)),
     hint: () => {
       const wrong = board.values.findIndex((v, i) => v && v !== puzzle.solution[i]);
-      const h = wrong >= 0
-        ? { cell: wrong, value: 0, area: [], text: `${name(board.values[wrong])} is wrong here.` }
-        : findHint(L, board.values, puzzle.solution, name);
+      const h: Hint | null = wrong >= 0
+        ? { cell: wrong, value: 0, area: [], reason: { kind: 'wrong' } }
+        : findHint(L, board.values, puzzle.solution);
       if (!h) return;
       input.select(h.cell);
       setHint(h);
@@ -105,29 +116,29 @@ function SoloGame({ initial }: { initial: SavedGame }) {
   return (
     <main class="play">
       <div class="bar">
-        <a class="btn icon-only quiet" href="#/" aria-label="Back to start"><Icon name="back" /></a>
+        <a class="btn icon-only quiet" href="#/" aria-label={t().common.backToStart}><Icon name="back" /></a>
         <span class="what">{describe(puzzle)}</span>
         <span class="time">{formatTime(elapsed())}</span>
-        {!game.finished && <button type="button" class="btn icon-only quiet" aria-label={paused ? 'Resume' : 'Pause'} onClick={() => setRunning(paused)}><Icon name={paused ? 'play' : 'pause'} /></button>}
+        {!game.finished && <button type="button" class="btn icon-only quiet" aria-label={paused ? t().common.resume : t().common.pause} onClick={() => setRunning(paused)}><Icon name={paused ? 'play' : 'pause'} /></button>}
       </div>
       <div class="stage">
         <Board L={L} givens={board.givens} values={paused ? board.values.map(() => 0) : board.values} notes={paused ? board.values.map(() => 0) : board.notes}
           selected={input.selected} digit={paused ? 0 : input.digit} bad={paused ? new Set() : bad} onTap={input.tap} area={hint?.area} />
-        {paused && <Overlay><h2>Paused</h2><button type="button" class="btn primary big" onClick={() => setRunning(true)}>Resume</button></Overlay>}
+        {paused && <Overlay><h2>{t().common.paused}</h2><button type="button" class="btn primary big" onClick={() => setRunning(true)}>{t().common.resume}</button></Overlay>}
       </div>
       <aside class="side">
         <div class="message" aria-live="polite">
-          {storageFailed.value ? <p class="error">This browser is not saving your progress. Free up storage or leave private mode.</p>
+          {storageFailed.value ? <p class="error">{t().solo.notSaving}</p>
             : hint ? (
-              <p>{hint.text} {hint.value > 0 && <button type="button" class="link" onClick={() => actions.value(hint.cell, hint.value)}>Fill it in</button>}</p>
-            ) : stuck ? <p>The board is full, but something is wrong. Keep looking.</p> : null}
+              <p>{hintText(hint, board.values, name)} {hint.value > 0 && <button type="button" class="link" onClick={() => actions.value(hint.cell, hint.value)}>{t().solo.fillIn}</button>}</p>
+            ) : stuck ? <p>{t().common.somethingWrong}</p> : null}
         </div>
         {game.finished ? (
           <div class="done">
-            <h2>Solved in {formatTime(game.elapsed)}</h2>
-            <p>{isBest ? 'Your best time for this puzzle type. ' : ''}{game.mistakes} {game.mistakes === 1 ? 'mistake' : 'mistakes'}, {game.hints} {game.hints === 1 ? 'hint' : 'hints'}.</p>
-            <button type="button" class="btn primary big" disabled={fresh.busy} onClick={() => fresh.start(puzzle)}>{fresh.busy ? 'Creating puzzle…' : 'Another like this'}</button>
-            <a class="btn" href="#/">Choose a different puzzle</a>
+            <h2>{t().solo.solvedIn(formatTime(game.elapsed))}</h2>
+            <p>{isBest && `${t().solo.best} `}{t().solo.summary(game.mistakes, game.hints)}</p>
+            <button type="button" class="btn primary big" disabled={fresh.busy} onClick={() => fresh.start(puzzle)}>{fresh.busy ? t().puzzle.creating : t().solo.again}</button>
+            <a class="btn" href="#/">{t().solo.different}</a>
           </div>
         ) : (
           <Pad L={L} input={input} disabled={!running} canUndo={board.undo.length > 0} canRedo={board.redo.length > 0}

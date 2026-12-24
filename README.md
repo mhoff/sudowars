@@ -2,6 +2,8 @@
 
 Sudoku as a progressive web app: alone, together, or against each other. There is no game server; players connect directly over WebRTC.
 
+Sudowars is local-first: games, settings and best times stay in your browser, and nothing is stored on a server. Only multiplayer uses servers, to connect the players with each other (see [Connections](#connections)). A match is saved on the devices of the people playing it.
+
 ## Run it
 
 ```bash
@@ -48,6 +50,12 @@ The generator caps its attempts, so now and then a puzzle comes out one level ea
 
 Each puzzle can show ornaments instead of digits: choose **Symbols** when starting one. In a room the host chooses, and everyone sees the same.
 
+## Languages
+
+English and German. The app follows the browser's language list, which normally mirrors the device, and falls back to English. **Settings → Language** overrides this and is remembered on the device. Everyone in a room sees their own language.
+
+The texts are in `src/i18n`, one file per language. To add one, translate `en.tsx` and list it in `LANGUAGES` in `index.ts`; the type checker reports anything missing.
+
 ## Match modes
 
 - **Together**: one shared board with shared notes and visible cursors.
@@ -64,7 +72,7 @@ Competitors do not receive the solution, but the host's device holds it and any 
 
 ## Connections
 
-Choose under **With others**; server addresses are under **Settings**. Invite links carry both, so guests need no setup.
+Choose under **Multiplayer**; server addresses are under **Settings**. Invite links carry both, so guests need no setup.
 
 | Type | What it uses | Configurable |
 | --- | --- | --- |
@@ -87,9 +95,10 @@ Browsers cannot connect to each other over Bluetooth: Web Bluetooth lets a page 
 - `src/game`: board state, undo, storage, settings
 - `src/net`: connection types behind one `Link` interface
 - `src/match`: protocol, authoritative host, client
+- `src/i18n`: texts in all languages
 - `src/ui`: Preact interface
 
-To add a shape, describe it in `src/engine/variants.ts`. Solver, generator, hints and drawing work from the list of houses and need no changes.
+To add a shape, describe it in `src/engine/variants.ts` and name it in `src/i18n`. Solver, generator, hints and drawing work from the list of houses and need no changes.
 
 ## Use of AI
 

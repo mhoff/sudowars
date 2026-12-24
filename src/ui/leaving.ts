@@ -1,11 +1,10 @@
 import type { BrokerConfig } from '../game/settings';
+import { t } from '../i18n';
 import { ask, type Action } from './common';
 import { go } from './router';
 import { dismissRoom, joinRoom, lastRoom, leaveRoom, resumeRoom, room, type Room, type RoomRecord } from './session';
 
 /** Every way of leaving, closing or replacing a room goes through here, so none happens unasked. */
-
-const named = (code: string) => (code ? `room ${code}` : 'your room');
 
 /** Leaves the open room, or drops a remembered one. */
 function giveUp(last: RoomRecord | null): void {
@@ -15,11 +14,24 @@ function giveUp(last: RoomRecord | null): void {
 
 export function askToLeaveRoom(opts: { hosting: boolean; code: string; last?: RoomRecord | null; then: () => void }): void {
   const { hosting, code, last = null, then } = opts;
+  const text = t().leaving;
   ask(
-    hosting ? `Close ${named(code)}?` : `Leave ${code ? `room ${code}` : 'this room'}?`,
-    hosting ? 'This ends the room for everyone in it.' : 'The others can go on without you.',
-    [{ label: hosting ? 'Close room' : 'Leave room', primary: true, run: () => { giveUp(last); then(); } }],
+    hosting ? text.closeTitle(code) : text.leaveTitle(code),
+    hosting ? text.closeBody : text.leaveBody,
+    [{ label: hosting ? t().room.close : t().room.leave, primary: true, run: () => { giveUp(last); then(); } }],
   );
+}
+
+/** The back arrow of a room without a running match. */
+export function leaveLobby({ code, host }: Room): void {
+  const text = t().leaving;
+  ask(text.leaveTitle(code), '', [
+    { label: host ? text.keepOpen : text.stayIn, hint: text.pauseAlone, primary: true, run: () => go('multi') },
+    {
+      label: host ? t().room.close : t().room.leave, hint: host ? text.closeBody : text.leaveBody,
+      run: () => { leaveRoom(); go('multi'); },
+    },
+  ]);
 }
 
 /** The one dialog for getting out of a running match, whether by back arrow, menu or browser. */
@@ -28,20 +40,21 @@ export function leaveMatch({ client, host }: Room, to = 'multi'): void {
   if (!st) return;
   const paused = st.phase === 'paused';
   const alone = st.players.length < 2;
+  const text = t().leaving;
   const actions: Action[] = [];
   if (client.status.value === 'open') actions.push({
-    label: paused ? 'Stay paused and go back' : 'Pause and go back',
-    hint: alone ? 'You can return to it later.' : 'The match waits for everyone. You can return to it later.',
+    label: paused ? text.stayPaused : text.pause,
+    hint: alone ? text.pauseAlone : text.pauseHint,
     primary: true,
     run: () => { if (!paused) client.pause(); go(to); },
   });
-  if (host) actions.push({ label: 'End match', hint: 'Stops the match but keeps the room open.', run: () => host.stop() });
+  if (host) actions.push({ label: text.end, hint: text.endHint, run: () => host.stop() });
   actions.push({
-    label: host ? 'Close room' : 'Leave room',
-    hint: host ? (alone ? 'Ends the match and the room.' : 'Ends the match and the room for everyone.') : 'The others play on without you.',
+    label: host ? t().room.close : t().room.leave,
+    hint: host ? (alone ? text.closeAlone : text.closeHint) : text.leaveHint,
     run: () => { leaveRoom(); go(to); },
   });
-  ask('Leave this match?', '', actions);
+  ask(text.matchTitle, '', actions);
 }
 
 /** A room that would be lost by entering another one. */
@@ -58,14 +71,15 @@ const returnTo = (last: RoomRecord | null, replace = false) => { if (room.value 
 export async function withoutRoom(next: () => void): Promise<void> {
   const cur = await currentRoom();
   if (!cur) return next();
+  const text = t().leaving;
   ask(
-    cur.hosting ? `You are still hosting ${named(cur.code)}` : `You are still in ${cur.code ? named(cur.code) : 'a room'}`,
-    'You can only be in one room at a time.',
+    cur.hosting ? text.stillHosting(cur.code) : text.stillIn(cur.code),
+    text.oneRoom,
     [
-      { label: 'Return to that room', primary: true, run: () => returnTo(cur.last) },
+      { label: text.returnToRoom, primary: true, run: () => returnTo(cur.last) },
       cur.hosting
-        ? { label: 'Close it and continue', hint: 'Ends that room for everyone in it.', run: () => { giveUp(cur.last); next(); } }
-        : { label: 'Leave it and continue', hint: 'The others can go on without you.', run: () => { giveUp(cur.last); next(); } },
+        ? { label: text.closeAndGo, hint: text.closeAndGoHint, run: () => { giveUp(cur.last); next(); } }
+        : { label: text.leaveAndGo, hint: text.leaveBody, run: () => { giveUp(cur.last); next(); } },
     ],
   );
 }

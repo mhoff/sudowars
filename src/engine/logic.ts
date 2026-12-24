@@ -130,20 +130,25 @@ export function grade(L: Layout, givens: ArrayLike<number>, maxLevel = 4): numbe
   }
 }
 
+export type HintReason =
+  | { kind: 'wrong' }
+  /** `lead` is the hardest technique needed to get there. */
+  | { kind: 'house'; house: House['kind']; lead: Technique }
+  | { kind: 'cell'; lead: Technique }
+  | { kind: 'none' };
+
 export interface Hint {
   cell: number;
+  /** 0 if the cell holds a wrong digit. */
   value: number;
-  text: string;
+  /** Why, in a form the interface can put into words. */
+  reason: HintReason;
   /** Cells worth highlighting along with the hint. */
   area: number[];
 }
 
-const HOUSE_LABEL: Record<House['kind'], string> = {
-  row: 'row', column: 'column', box: 'box', region: 'region', diagonal: 'diagonal', window: 'window',
-};
-
 /** Next sensible placement for a board without mistakes. */
-export function findHint(L: Layout, values: ArrayLike<number>, solution: ArrayLike<number>, glyph: (v: number) => string): Hint | null {
+export function findHint(L: Layout, values: ArrayLike<number>, solution: ArrayLike<number>): Hint | null {
   const g = gridFrom(L, values);
   for (let i = 0; i < L.size; i++) {
     if (!values[i]) continue;
@@ -152,16 +157,15 @@ export function findHint(L: Layout, values: ArrayLike<number>, solution: ArrayLi
   }
   let hardest: Technique = 'single';
   for (;;) {
-    const lead = hardest === 'single' ? '' : `${{ locked: 'Rule out candidates with a locked digit', subset: 'Look for a pair or triple', chain: 'Look for a wing pattern', search: '' }[hardest]}, then: `;
     for (const house of L.houses)
       for (let v = 1; v <= L.n; v++) {
         const spots = house.cells.filter((c) => !g.done[c] && g.cand[c] & bit(v));
         if (spots.length === 1 && solution[spots[0]] === v && !house.cells.some((c) => values[c] === v))
-          return { cell: spots[0], value: v, area: house.cells, text: `${lead}${glyph(v)} fits only one cell in this ${HOUSE_LABEL[house.kind]}.` };
+          return { cell: spots[0], value: v, area: house.cells, reason: { kind: 'house', house: house.kind, lead: hardest } };
       }
     for (let i = 0; i < L.size; i++)
       if (!g.done[i] && popcount(g.cand[i]) === 1 && valueOf(g.cand[i]) === solution[i])
-        return { cell: i, value: solution[i], area: L.peers[i], text: `${lead}${lead ? 'only' : 'Only'} ${glyph(solution[i])} is left for this cell.` };
+        return { cell: i, value: solution[i], area: L.peers[i], reason: { kind: 'cell', lead: hardest } };
     const step = STEPS.find(([, fn]) => fn(L, g));
     if (!step) break;
     if (TECHNIQUE_LEVEL[step[0]] > TECHNIQUE_LEVEL[hardest]) hardest = step[0];
@@ -170,5 +174,5 @@ export function findHint(L: Layout, values: ArrayLike<number>, solution: ArrayLi
   for (let i = 0; i < L.size; i++)
     if (!values[i] && (cell < 0 || popcount(g.cand[i]) < popcount(g.cand[cell]))) cell = i;
   if (cell < 0) return null;
-  return { cell, value: solution[cell], area: [], text: `No simple step here. This cell is ${glyph(solution[cell])}.` };
+  return { cell, value: solution[cell], area: [], reason: { kind: 'none' } };
 }

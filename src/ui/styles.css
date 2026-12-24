@@ -98,6 +98,10 @@ details { border-top: 1px solid var(--hair); padding-top: .75rem; }
 details[open] { display: grid; gap: 1rem; }
 .license summary { overflow-wrap: anywhere; }
 .license pre { margin: 0; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 .875rem/1.5 ui-monospace, monospace; }
+summary h2 { display: inline; }
+.servers { border-top: 0; padding-top: 0; }
+.servers > div { display: grid; gap: 1.125rem; }
+.servers .btn { justify-self: start; }
 summary { font-weight: 600; cursor: pointer; padding: .375rem 0; }
 
 /* Radio groups: the input stays focusable but only its label shows. */
@@ -246,7 +250,7 @@ dialog p { margin: .5rem 0 1.25rem; }
 .choices .btn { display: grid; justify-content: start; justify-items: start; text-align: left; padding: .625rem 1rem; }
 .choices .btn small { font-weight: 400; color: inherit; opacity: .85; }
 .start-bar { position: sticky; bottom: 0; z-index: 1; display: grid; gap: .5rem; padding: .75rem 0; background: var(--bg); }
-.exit { justify-self: start; }
+.back-title { display: flex; align-items: center; gap: .5rem; margin-left: -.5rem; }
 .lobby { gap: 1.5rem; }
 .keys { display: grid; grid-template-columns: max-content 1fr; gap: .375rem 1.5rem; }
 .keys dt { font-weight: 600; }
@@ -255,7 +259,7 @@ dialog p { margin: .5rem 0 1.25rem; }
 @media (min-width: 860px) {
   .lobby { grid-template-columns: minmax(16rem, 2fr) minmax(0, 3fr); gap: 1.5rem 3rem; }
   .start-bar { grid-area: 2 / 2; justify-items: start; }
-  .exit { grid-area: 2 / 1; align-self: center; }
+  .back-title { margin-left: 0; }
   .shapes > div { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .lobby .shapes > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .play { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) 20rem; gap: .5rem 2rem; padding: 0 1rem 1rem; }

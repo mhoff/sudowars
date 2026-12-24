@@ -2,6 +2,8 @@ import { signal } from '@preact/signals';
 import { generateAsync } from '../engine/generate-async';
 import { randomCode } from '../engine/rng';
 import { settings, type BrokerConfig } from '../game/settings';
+import { messageOf } from '../errors';
+import { errorText, t } from '../i18n';
 import { load, remove, save } from '../game/storage';
 import { MatchClient } from '../match/client';
 import { MatchHost, type HostSave } from '../match/host';
@@ -17,7 +19,8 @@ export interface Room {
   code: string;
   broker: BrokerConfig;
   endpoint: HostEndpoint | null;
-  error: string;
+  /** Put into words when shown, so it follows the language. */
+  error: (() => string) | null;
 }
 
 export const room = signal<Room | null>(null);
@@ -116,7 +119,7 @@ async function startHost(broker: BrokerConfig, code: string, token: string, key:
   const config = { ...DEFAULT_CONFIG, ...load<Partial<MatchConfig>>('match', {}) };
   const host = new MatchHost(config, (req, signal) => generateAsync(req, undefined, signal), saved);
   const listen = async () =>
-    code ? (await openBroker(broker)).host(code, token, (l) => host.addLink(l), (error) => patch(host, { error })) : null;
+    code ? (await openBroker(broker)).host(code, token, (l) => host.addLink(l), (error) => patch(host, { error: () => errorText(error) })) : null;
 
   let endpoint: HostEndpoint | null = null;
   if (!saved) {
@@ -128,7 +131,7 @@ async function startHost(broker: BrokerConfig, code: string, token: string, key:
     host.addLink(a);
     return b;
   }, { key, name: name(), canReconnect: true });
-  room.value = { client, host, code, broker, endpoint, error: '' };
+  room.value = { client, host, code, broker, endpoint, error: null };
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const store = () => {
@@ -143,11 +146,11 @@ async function startHost(broker: BrokerConfig, code: string, token: string, key:
   for (let wait = 1000; saved && code && room.value?.host === host; wait = Math.min(wait * 2, 15_000)) {
     try {
       endpoint = await listen();
-      if (room.value?.host === host) patch(host, { endpoint, error: '' });
+      if (room.value?.host === host) patch(host, { endpoint, error: null });
       else endpoint?.close();
       return;
     } catch (e) {
-      patch(host, { error: `Others cannot join yet. ${e instanceof Error ? e.message : ''} Trying again…` });
+      patch(host, { error: () => t().room.notReachable(errorText(messageOf(e))) });
       await new Promise((r) => setTimeout(r, wait));
     }
   }
@@ -160,7 +163,7 @@ export async function hostRoom(broker: BrokerConfig): Promise<void> {
 
 function startGuest(broker: BrokerConfig, code: string, key: string, returning: boolean): void {
   const client = new MatchClient(async (signal) => (await openBroker(broker)).join(code, signal), { key, name: name(), canReconnect: true, returning });
-  room.value = { client, host: null, code, broker, endpoint: null, error: '' };
+  room.value = { client, host: null, code, broker, endpoint: null, error: null };
   // Only a room that let us in is worth coming back to.
   client.status.subscribe((s) => {
     if (s === 'open') remember({ key, code, broker, at: 0 });
@@ -180,7 +183,7 @@ export async function joinRoom(broker: BrokerConfig, code: string): Promise<void
 export function joinLink(broker: BrokerConfig, link: Link): void {
   if (room.value) close(room.value);
   const client = new MatchClient(async () => link, { key: playerKey(), name: name(), canReconnect: false });
-  room.value = { client, host: null, code: '', broker, endpoint: null, error: '' };
+  room.value = { client, host: null, code: '', broker, endpoint: null, error: null };
 }
 
 function close(r: Room, moved = false): void {

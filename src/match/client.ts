@@ -3,6 +3,7 @@ import { buildLayout, isValidSpec, type Layout } from '../engine/layout';
 import { bit } from '../engine/solver';
 import * as B from '../game/board';
 import { load, save } from '../game/storage';
+import { messageOf, type ErrorCode } from '../errors';
 import type { Link } from '../net/link';
 import { PING_EVERY, PROTOCOL, SILENCE_LIMIT, type MatchState, type ToClient, type ToHost } from './protocol';
 
@@ -16,6 +17,7 @@ const PROBE_TIME = 4000;
 /** A player's side of a match. The hosting player uses one too, over a loopback link. */
 export class MatchClient {
   readonly status = signal<ConnStatus>('connecting');
+  /** An error code or a library's message. */
   readonly error = signal('');
   readonly slot = signal(0);
   readonly state = signal<MatchState | null>(null);
@@ -29,7 +31,8 @@ export class MatchClient {
   readonly lockedUntil = signal(0);
   /** The latest event worth animating. */
   readonly flash = signal<{ kind: 'claim' | 'miss'; cell: number; value: number; by: number; id: number } | null>(null);
-  readonly notice = signal('');
+  /** Race: the full board that was handed in has a mistake. */
+  readonly rejected = signal(false);
   /** Local time at which play begins or resumes. */
   readonly goAt = signal(0);
   /** Local time at which the clock read zero. */
@@ -99,7 +102,7 @@ export class MatchClient {
         return;
       } catch (e) {
         if (stale()) return;
-        this.error.value = e instanceof Error ? e.message : 'Connection failed.';
+        this.error.value = messageOf(e) || ('connectionFailed' satisfies ErrorCode);
         if (!persistent) {
           this.attempt = null;
           this.status.value = 'lost';
@@ -118,7 +121,7 @@ export class MatchClient {
       this.status.value = 'retrying';
       void this.open(true);
     } else {
-      this.error.value = 'The connection to the host was lost.';
+      this.error.value = 'connectionLost' satisfies ErrorCode;
       this.status.value = 'lost';
     }
   }
@@ -218,7 +221,7 @@ export class MatchClient {
         this.flash.value = { kind: 'miss', cell: m.cell, value: m.value, by: m.by, id: ++this.flashId };
         break;
       case 'drop': this.settle(m.cell); break;
-      case 'rejected': this.notice.value = 'The board is full, but something is wrong. Keep looking.'; break;
+      case 'rejected': this.rejected.value = true; break;
     }
   }
 
@@ -247,7 +250,7 @@ export class MatchClient {
       this.cursors.value = {};
       this.lockedUntil.value = 0;
       this.lockLeft = 0;
-      this.notice.value = '';
+      this.rejected.value = false;
       this.flash.value = null;
     }
     this.pending.value = {};
@@ -377,7 +380,7 @@ export class MatchClient {
   private race(next: B.BoardState): void {
     if (next === this.board.value) return;
     this.board.value = next;
-    this.notice.value = '';
+    this.rejected.value = false;
     this.saveOwn();
     this.reportRace();
   }

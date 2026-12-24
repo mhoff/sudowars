@@ -1,15 +1,10 @@
 import { signal } from '@preact/signals';
 import { DEFAULT_BROKER, type BrokerConfig, type BrokerKind } from '../game/settings';
+import { AppError } from '../errors';
 import type { Broker } from './link';
 
-export const BROKERS: { kind: BrokerKind; name: string; about: string }[] = [
-  { kind: 'peerjs', name: 'PeerJS', about: 'Fastest to connect. Uses the public PeerJS server or your own.' },
-  { kind: 'nostr', name: 'Nostr relays', about: 'No single server. Handshakes go through public relays.' },
-  { kind: 'mqtt', name: 'MQTT', about: 'Handshakes go through any MQTT broker with WebSocket support.' },
-  { kind: 'torrent', name: 'BitTorrent trackers', about: 'Handshakes go through WebTorrent trackers.' },
-  { kind: 'manual', name: 'No broker', about: 'Swap codes by QR or chat. Works offline on a shared network, hotspot or Bluetooth tethering.' },
-  { kind: 'local', name: 'This browser', about: 'Two windows on one device.' },
-];
+/** In the order they are offered. Names and descriptions are in src/i18n. */
+export const BROKERS: BrokerKind[] = ['peerjs', 'nostr', 'mqtt', 'torrent', 'manual', 'local'];
 
 const isLoopback = (host: string) => /^(localhost$|127\.|\[::1\]$)/.test(host);
 
@@ -37,12 +32,12 @@ function reachable(server: string): string {
 
 export async function openBroker(cfg: BrokerConfig): Promise<Broker> {
   if (!window.isSecureContext && (cfg.kind === 'nostr' || cfg.kind === 'mqtt' || cfg.kind === 'torrent'))
-    throw new Error('This connection type needs HTTPS. Use PeerJS or “No broker” instead.');
+    throw new AppError('needsHttps');
   switch (cfg.kind) {
     case 'peerjs': return (await import('./peerjs')).peerjsBroker(cfg);
     case 'nostr': case 'mqtt': case 'torrent': return (await import('./trystero')).trysteroBroker(cfg.kind, cfg);
     case 'local': return (await import('./local')).localBroker;
-    case 'manual': throw new Error('Manual pairing has no room codes.');
+    case 'manual': throw new AppError('noRoomCodes');
   }
 }
 
@@ -59,7 +54,7 @@ export const offerLink = (offer: string) => `${base()}#/join?via=manual&offer=${
 
 /** Combines the broker named in an invite with this device's own ICE settings. */
 export function brokerFromInvite(q: URLSearchParams, own: BrokerConfig): BrokerConfig {
-  const kind = BROKERS.find((b) => b.kind === q.get('via'))?.kind;
+  const kind = BROKERS.find((b) => b === q.get('via'));
   if (!kind) return own;
   const cfg: BrokerConfig = { ...own, kind, peerServer: '', relays: { ...DEFAULT_BROKER.relays } };
   const server = q.get('server');

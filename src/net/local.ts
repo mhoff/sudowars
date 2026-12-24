@@ -36,6 +36,6 @@ export const localBroker: Broker = {
       };
       post('join');
     });
-    return withTimeout(opened, JOIN_TIMEOUT / 6, 'No open window is hosting this room.', () => ch.close(), signal);
+    return withTimeout(opened, JOIN_TIMEOUT / 6, 'noWindow', () => ch.close(), signal);
   },
 };

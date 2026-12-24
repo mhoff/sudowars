@@ -1,5 +1,6 @@
 import type { JoinRoom } from '@trystero-p2p/core';
 import type { BrokerConfig } from '../game/settings';
+import { AppError } from '../errors';
 import { iceServers } from './ice';
 import { JOIN_TIMEOUT, Link, withTimeout, type Broker } from './link';
 
@@ -61,7 +62,7 @@ export const trysteroBroker = (strategy: Strategy, cfg: BrokerConfig): Broker =>
     const { r, action, leave } = await open(strategy, cfg, room);
     if (signal.aborted) {
       leave();
-      throw new Error('Cancelled');
+      throw new AppError('cancelled');
     }
     const found = new Promise<Link>((resolve) => {
       let host = '';
@@ -79,6 +80,6 @@ export const trysteroBroker = (strategy: Strategy, cfg: BrokerConfig): Broker =>
       });
       r.onPeerLeave(({ peerId }) => peerId === host && link?.close());
     });
-    return withTimeout(found, JOIN_TIMEOUT, 'No game found with that code through these relays.', leave, signal);
+    return withTimeout(found, JOIN_TIMEOUT, 'notOnRelays', leave, signal);
   },
 });

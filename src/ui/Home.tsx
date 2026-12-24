@@ -2,6 +2,8 @@ import { useRef, useState } from 'preact/hooks';
 import { generateAsync } from '../engine/generate-async';
 import { randomCode } from '../engine/rng';
 import { createGame, deleteGame, getRecord, listGames, load, save, type SavedGame } from '../game/storage';
+import { messageOf } from '../errors';
+import { errorText, percent, t } from '../i18n';
 import { isValidChoice } from '../engine/variants';
 import { confirmThen, formatTime, Icon } from './common';
 import { Lines } from './Lines';
@@ -28,18 +30,18 @@ export function useNewGame() {
       const g = createGame(await generateAsync({ shape, n, difficulty, christmas, seed: randomCode(12) }));
       go('play/' + g.id);
     } catch (e) {
-      setError(`Could not create a puzzle: ${e instanceof Error ? e.message : e}`);
+      setError(messageOf(e));
     } finally {
       running.current = false;
       setBusy(false);
     }
   };
-  return { busy, error, start };
+  return { busy, error: error && t().puzzle.failed(errorText(error)), start };
 }
 
 const progress = (g: SavedGame) => {
   const open = g.puzzle.givens.filter((v) => !v).length;
-  return Math.round((100 * g.board.values.filter((v, i) => v && !g.puzzle.givens[i]).length) / open);
+  return percent(g.board.values.filter((v, i) => v && !g.puzzle.givens[i]).length / open);
 };
 
 export function Home() {
@@ -52,16 +54,16 @@ export function Home() {
       <ReturnToRoom />
       {games.length > 0 && (
         <section>
-          <h2>Continue</h2>
+          <h2>{t().home.continue}</h2>
           <ul class="saved">
             {games.map((g) => (
               <li key={g.id}>
                 <a href={'#/play/' + g.id}>
                   <Lines L={thumbLayout(g.puzzle.shape, g.puzzle.n)} thumb />
-                  <span>{describe(g.puzzle)}<small>{progress(g)}% filled, {formatTime(g.elapsed)}</small></span>
+                  <span>{describe(g.puzzle)}<small>{t().home.progress(progress(g), formatTime(g.elapsed))}</small></span>
                 </a>
-                <button type="button" class="btn icon-only quiet" aria-label={`Delete ${describe(g.puzzle)}`}
-                  onClick={() => confirmThen('Delete this game?', 'Its progress cannot be restored.', 'Delete', () => { deleteGame(g.id); setGames(listGames()); })}>
+                <button type="button" class="btn icon-only quiet" aria-label={t().home.deleteGame(describe(g.puzzle))}
+                  onClick={() => confirmThen(t().home.deleteTitle, t().home.deleteBody, t().home.delete, () => { deleteGame(g.id); setGames(listGames()); })}>
                   <Icon name="trash" />
                 </button>
               </li>
@@ -70,11 +72,11 @@ export function Home() {
         </section>
       )}
       <section>
-        <h2>New puzzle</h2>
+        <h2>{t().home.newPuzzle}</h2>
         <PuzzlePicker value={choice} onChange={(c) => { setChoice(c); save('choice', c); }} />
         <div class="row start">
-          <button type="button" class="btn primary big" disabled={busy} onClick={() => start(choice)}>{busy ? 'Creating puzzle…' : 'Start puzzle'}</button>
-          {record.solved > 0 && <span class="muted">Solved {record.solved}×{record.best !== null && `, best ${formatTime(record.best)}`}</span>}
+          <button type="button" class="btn primary big" disabled={busy} onClick={() => start(choice)}>{busy ? t().puzzle.creating : t().home.start}</button>
+          {record.solved > 0 && <span class="muted">{t().home.record(record.solved, record.best === null ? null : formatTime(record.best))}</span>}
         </div>
         {error && <p class="error" role="alert">{error}</p>}
       </section>

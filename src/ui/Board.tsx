@@ -2,6 +2,7 @@ import { memo } from 'preact/compat';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Layout } from '../engine/layout';
 import { bit } from '../engine/solver';
+import { t } from '../i18n';
 import { Icon } from './common';
 import { Lines } from './Lines';
 import { Sym, symbolName, useChristmas } from './Symbols';
@@ -33,11 +34,16 @@ interface CellProps {
 const Cell = memo(function Cell(p: CellProps) {
   const christmas = useChristmas();
   const marks = p.value ? '' : [...Array(p.n).keys()].filter((k) => p.note & (1 << k)).map((k) => symbolName(k + 1, christmas)).join(', ');
+  const text = t().board;
+  const content = [
+    p.value ? symbolName(p.value, christmas) : marks ? text.notes(marks) : text.empty,
+    p.cls.includes('given') && text.given, p.cls.includes('bad') && text.conflict,
+  ].filter(Boolean).join(', ');
   return (
     <button
       type="button" data-i={p.i} tabIndex={p.tab ? 0 : -1} class={p.cls}
       style={{ gridArea: `${p.row + 1} / ${p.col + 1}`, ...(p.owner ? { '--own': `var(--p${p.owner})` } : {}), ...(p.watcher ? { '--watch': `var(--p${p.watcher})` } : {}) }}
-      aria-label={`Row ${p.row + 1}, column ${p.col + 1}: ${p.value ? symbolName(p.value, christmas) : marks ? 'notes ' + marks : 'empty'}${p.cls.includes('given') ? ', given' : ''}${p.cls.includes('bad') ? ', conflict' : ''}`}
+      aria-label={text.cell(p.row + 1, p.col + 1, content)}
     >
       {p.flash > 0 && <i key={p.flash} class="burst" />}
       {p.value ? <span class="digit"><Sym v={p.value} /></span> : p.note ? (
@@ -120,8 +126,8 @@ export function Board(p: BoardProps) {
       </div>
       {fit > 0 && fit < 34 && (
         <div class="zoom">
-          <button type="button" class="btn icon-only" aria-label="Zoom out" disabled={scale <= 1} onClick={() => step(1 / 1.4)}><Icon name="minus" /></button>
-          <button type="button" class="btn icon-only" aria-label="Zoom in" disabled={scale >= 4} onClick={() => step(1.4)}><Icon name="plus" /></button>
+          <button type="button" class="btn icon-only" aria-label={t().board.zoomOut} disabled={scale <= 1} onClick={() => step(1 / 1.4)}><Icon name="minus" /></button>
+          <button type="button" class="btn icon-only" aria-label={t().board.zoomIn} disabled={scale >= 4} onClick={() => step(1.4)}><Icon name="plus" /></button>
         </div>
       )}
     </div>

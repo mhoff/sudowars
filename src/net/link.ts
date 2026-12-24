@@ -1,3 +1,5 @@
+import { AppError, type ErrorCode } from '../errors';
+
 /** A reliable, ordered, two-way message channel to one other device. */
 export class Link {
   private queue: unknown[] = [];
@@ -63,14 +65,14 @@ export interface HostEndpoint {
  * (say, a native Bluetooth bridge), implement this and register it in brokers.ts.
  */
 export interface Broker {
-  /** `token` proves ownership of the room code when the host comes back to it. */
-  host(room: string, token: string, onLink: (link: Link) => void, onError: (message: string) => void): Promise<HostEndpoint>;
+  /** `token` proves ownership of the room code when the host comes back to it. `onError` gets an error code or a library's message. */
+  host(room: string, token: string, onLink: (link: Link) => void, onError: (error: string) => void): Promise<HostEndpoint>;
   join(room: string, signal: AbortSignal): Promise<Link>;
 }
 
 export const JOIN_TIMEOUT = 30_000;
 
-export function withTimeout<T>(p: Promise<T>, ms: number, message: string, cleanup?: () => void, signal?: AbortSignal): Promise<T> {
+export function withTimeout<T>(p: Promise<T>, ms: number, code: ErrorCode, cleanup?: () => void, signal?: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
     let settled = false;
     const end = (fn: () => void) => {
@@ -80,8 +82,8 @@ export function withTimeout<T>(p: Promise<T>, ms: number, message: string, clean
       fn();
     };
     const fail = (e: unknown) => end(() => { cleanup?.(); reject(e); });
-    const t = setTimeout(() => fail(new Error(message)), ms);
-    signal?.addEventListener('abort', () => fail(new Error('Cancelled')), { once: true });
+    const t = setTimeout(() => fail(new AppError(code)), ms);
+    signal?.addEventListener('abort', () => fail(new AppError('cancelled')), { once: true });
     p.then((v) => end(() => resolve(v)), fail);
   });
 }

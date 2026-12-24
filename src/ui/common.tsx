@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { t } from '../i18n';
 
 export function formatTime(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -8,6 +9,8 @@ export function formatTime(ms: number): string {
   const mm = String(Math.floor(s / 60) % 60).padStart(h ? 2 : 1, '0');
   return `${h ? h + ':' : ''}${mm}:${String(s % 60).padStart(2, '0')}`;
 }
+
+export const Code = ({ children }: { children: string }) => <span class="code">{children}</span>;
 
 export const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -44,14 +47,14 @@ export const Icon = ({ name }: { name: keyof typeof PATHS }) => (
 );
 
 export function Segmented<T extends string | number>(p: {
-  label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void;
+  label: string; value: T; options: { value: T; label: ComponentChildren; lang?: string }[]; onChange: (v: T) => void;
 }) {
   return (
     <fieldset class="segmented">
       <legend>{p.label}</legend>
       <div>
         {p.options.map((o) => (
-          <label key={o.value} class={o.value === p.value ? 'on' : ''}>
+          <label key={o.value} lang={o.lang} class={o.value === p.value ? 'on' : ''}>
             <input type="radio" name={p.label} checked={o.value === p.value} onChange={() => p.onChange(o.value)} />
             {o.label}
           </label>
@@ -78,17 +81,17 @@ async function copyText(text: string): Promise<void> {
   el.select();
   const ok = document.execCommand('copy');
   el.remove();
-  if (!ok) throw new Error('Copy was refused');
+  if (!ok) throw new Error();
 }
 
 export function CopyButton({ text, label }: { text: string; label: string }) {
-  const [state, set] = useState('');
+  const [state, set] = useState<'copied' | 'copyFailed' | null>(null);
   const copy = async () => {
-    try { await copyText(text); set('Copied'); }
-    catch { set('Copy failed'); }
-    setTimeout(() => set(''), 1800);
+    try { await copyText(text); set('copied'); }
+    catch { set('copyFailed'); }
+    setTimeout(() => set(null), 1800);
   };
-  return <button type="button" class="btn" onClick={copy}><span aria-live="polite">{state || label}</span></button>;
+  return <button type="button" class="btn" onClick={copy}><span aria-live="polite">{state ? t().common[state] : label}</span></button>;
 }
 
 // ---- Confirmation ---------------------------------------------------------
@@ -104,7 +107,7 @@ export function ConfirmDialog() {
   useEffect(() => { if (q && !ref.current?.open) ref.current?.showModal(); }, [q]);
   if (!q) return null;
   const close = () => (question.value = null);
-  const cancel = <button type="button" class="btn" onClick={close}>Cancel</button>;
+  const cancel = <button type="button" class="btn" onClick={close}>{t().common.cancel}</button>;
   const several = q.actions.length > 1;
   return (
     <dialog ref={ref} onClose={close} aria-labelledby="ask">
@@ -122,5 +125,13 @@ export function ConfirmDialog() {
     </dialog>
   );
 }
+
+/** Heading of a page below one of the menu tabs. The arrow sits where it does in a game. */
+export const BackTitle = ({ label, onBack, children }: { label: string; onBack: () => void; children: ComponentChildren }) => (
+  <div class="back-title">
+    <button type="button" class="btn icon-only quiet" aria-label={label} onClick={onBack}><Icon name="back" /></button>
+    <h2>{children}</h2>
+  </div>
+);
 
 export const Overlay = ({ children }: { children: ComponentChildren }) => <div class="overlay"><div>{children}</div></div>;

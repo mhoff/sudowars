@@ -1,4 +1,5 @@
 import type { BrokerConfig } from '../game/settings';
+import { AppError } from '../errors';
 import { iceServers } from './ice';
 import { Link } from './link';
 
@@ -26,10 +27,10 @@ export async function decodeSignal(code: string, expected: 'offer' | 'answer'): 
     const bin = atob(bare.replaceAll('-', '+').replaceAll('_', '/'));
     text = new TextDecoder().decode(await pipe(Uint8Array.from(bin, (c) => c.charCodeAt(0)), new DecompressionStream('deflate-raw')));
   } catch {
-    throw new Error('That code is incomplete. Copy all of it and try again.');
+    throw new AppError('codeIncomplete');
   }
   const type = text[0] === 'O' ? 'offer' : 'answer';
-  if (type !== expected) throw new Error(expected === 'offer' ? 'That is a reply code. Paste the invite code from the host.' : 'That is an invite code. Paste the reply code from the other player.');
+  if (type !== expected) throw new AppError(expected === 'offer' ? 'gotReplyCode' : 'gotInviteCode');
   return { type, sdp: text.slice(1) };
 }
 
@@ -51,7 +52,7 @@ function wrap(pc: RTCPeerConnection, dc: RTCDataChannel): Promise<Link> {
     pc.addEventListener('connectionstatechange', () => {
       if (pc.connectionState !== 'failed') return;
       link.close();
-      reject(new Error('The devices could not reach each other. Put both on the same network and try again.'));
+      reject(new AppError('devicesUnreachable'));
     });
   });
 }

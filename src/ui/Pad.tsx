@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import type { Layout } from '../engine/layout';
 import { glyph } from '../engine/variants';
+import { t } from '../i18n';
 import { Icon } from './common';
 import type { BoardInput } from './input';
 import { Sym, symbolName, useChristmas } from './Symbols';
@@ -12,16 +13,17 @@ export function Pad(p: {
 }) {
   const { L, input } = p;
   const christmas = useChristmas();
+  const text = t().pad;
   return (
     <div class="pad">
       <div class="tools">
-        <button type="button" class="tool" disabled={p.disabled || !p.canUndo} onClick={p.onUndo}><Icon name="undo" />Undo</button>
-        <button type="button" class="tool" disabled={p.disabled || !p.canRedo} onClick={p.onRedo}><Icon name="redo" />Redo</button>
-        <button type="button" class="tool" disabled={p.disabled} onClick={input.erase}><Icon name="erase" />Erase</button>
-        <button type="button" class={input.noteMode ? 'tool on' : 'tool'} aria-pressed={input.noteMode} disabled={p.disabled} onClick={() => input.setNoteMode(!input.noteMode)}><Icon name="pencil" />Notes</button>
-        <button type="button" class="tool" disabled={p.disabled} onClick={p.onFill} title="Pencil in every possible digit"><Icon name="fill" />Fill</button>
-        <button type="button" class="tool" disabled={p.disabled || !p.hasNotes} onClick={p.onClear} title="Erase all notes" aria-label="Clear: erase all notes"><Icon name="clear" />Clear</button>
-        {p.onHint && <button type="button" class="tool" disabled={p.disabled} onClick={p.onHint}><Icon name="hint" />Hint</button>}
+        <button type="button" class="tool" disabled={p.disabled || !p.canUndo} onClick={p.onUndo} title={text.undoLong} aria-label={text.undoLong}><Icon name="undo" />{text.undo}</button>
+        <button type="button" class="tool" disabled={p.disabled || !p.canRedo} onClick={p.onRedo} title={text.redoLong} aria-label={text.redoLong}><Icon name="redo" />{text.redo}</button>
+        <button type="button" class="tool" disabled={p.disabled} onClick={input.erase}><Icon name="erase" />{text.erase}</button>
+        <button type="button" class={input.noteMode ? 'tool on' : 'tool'} aria-pressed={input.noteMode} disabled={p.disabled} onClick={() => input.setNoteMode(!input.noteMode)}><Icon name="pencil" />{text.notes}</button>
+        <button type="button" class="tool" disabled={p.disabled} onClick={p.onFill} title={text.fillLong} aria-label={text.fillLong}><Icon name="fill" />{text.fill}</button>
+        <button type="button" class="tool" disabled={p.disabled || !p.hasNotes} onClick={p.onClear} title={text.clearLong} aria-label={text.clearLong}><Icon name="clear" />{text.clear}</button>
+        {p.onHint && <button type="button" class="tool" disabled={p.disabled} onClick={p.onHint}><Icon name="hint" />{text.hint}</button>}
       </div>
       <div class={input.noteMode ? 'digits noting' : 'digits'} style={{ '--cols': L.n <= 9 ? L.n : Math.ceil(L.n / 2), '--side': L.n <= 9 ? 3 : 4 }}>
         {Array.from({ length: L.n }, (_, i) => i + 1).map((v) => (

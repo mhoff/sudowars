@@ -1,10 +1,11 @@
 import { Peer, type DataConnection, type PeerOptions } from 'peerjs';
 import type { BrokerConfig } from '../game/settings';
+import type { ErrorCode } from '../errors';
 import { iceServers } from './ice';
 import { JOIN_TIMEOUT, Link, withTimeout, type Broker } from './link';
 
 const PREFIX = 'sudowars-';
-const NO_ANSWER = 'The broker did not answer.';
+const NO_ANSWER = 'brokerSilent' satisfies ErrorCode;
 
 function options(cfg: BrokerConfig): PeerOptions {
   const base: PeerOptions = { debug: 0, config: { iceServers: iceServers(cfg) } };
@@ -14,17 +15,17 @@ function options(cfg: BrokerConfig): PeerOptions {
   return { ...base, host: u.hostname, port: Number(u.port) || (secure ? 443 : 80), path: u.pathname || '/', secure };
 }
 
-const MESSAGES: Record<string, string> = {
-  'peer-unavailable': 'No game found with that code. Check the code and that the host is still online.',
-  'unavailable-id': 'That room code is already in use. Open a new room.',
-  network: 'Lost the connection to the broker.',
-  'server-error': 'The broker could not be reached.',
-  'socket-error': 'The broker could not be reached.',
-  'browser-incompatible': 'This browser does not support peer-to-peer connections.',
+const CODES: Record<string, ErrorCode> = {
+  'peer-unavailable': 'noSuchRoom',
+  'unavailable-id': 'codeInUse',
+  network: 'brokerLost',
+  'server-error': 'brokerUnreachable',
+  'socket-error': 'brokerUnreachable',
+  'browser-incompatible': 'noWebRtc',
 };
 /** These are retried without bothering the host. */
 const TRANSIENT = new Set<string>(['network', 'peer-unavailable', 'server-error', 'socket-error', 'socket-closed', 'disconnected', 'webrtc']);
-const explain = (e: { type?: string; message?: string }) => MESSAGES[e.type ?? ''] ?? e.message ?? 'Connection failed.';
+const explain = (e: { type?: string; message?: string }) => CODES[e.type ?? ''] ?? (e.message || ('connectionFailed' satisfies ErrorCode));
 
 function wrap(conn: DataConnection): Link {
   const link = new Link((m) => conn.send(m), () => conn.close());
@@ -80,6 +81,6 @@ export const peerjsBroker = (cfg: BrokerConfig): Broker => ({
         conn.once('open', () => resolve(link));
       });
     };
-    return withTimeout(connect(), JOIN_TIMEOUT, 'The host did not answer. A firewall may be blocking the connection.', () => peer.destroy(), signal);
+    return withTimeout(connect(), JOIN_TIMEOUT, 'hostSilent', () => peer.destroy(), signal);
   },
 });

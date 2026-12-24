@@ -6,11 +6,8 @@ export const MAX_PLAYERS = 8;
 
 export type Mode = 'coop' | 'race' | 'claim';
 
-export const MODES: { id: Mode; name: string; about: string }[] = [
-  { id: 'coop', name: 'Together', about: 'One shared board, shared notes. Solve it as a team.' },
-  { id: 'race', name: 'Race', about: 'Same puzzle, private boards. First to solve all of it wins.' },
-  { id: 'claim', name: 'Conquest', about: 'Solve a cell and it is yours, revealed to everyone. Most cells wins.' },
-];
+/** In the order they are offered. Names and descriptions are in src/i18n. */
+export const MODES: Mode[] = ['coop', 'race', 'claim'];
 
 export interface MatchConfig {
   mode: Mode;
@@ -30,6 +27,7 @@ export interface MatchConfig {
 export interface Player {
   /** 1-based; identifies the player and their colour. */
   slot: number;
+  /** Empty if the player did not give one. Each device then shows its own word for it. */
   name: string;
   online: boolean;
   score: number;
@@ -80,6 +78,7 @@ export type ToHost =
 
 export type ToClient =
   | { t: 'welcome'; slot: number }
+  /** `reason` is an ErrorCode, put into words by the guest's device. */
   | { t: 'refused'; reason: string }
   | { t: 'sync'; state: MatchState }
   | { t: 'players'; players: Player[] }

@@ -3,7 +3,7 @@ import { generatePuzzle } from '../src/engine/generator';
 import { buildLayout, isValidSpec } from '../src/engine/layout';
 import { findHint, grade } from '../src/engine/logic';
 import { isUnique, solve } from '../src/engine/solver';
-import { glyph, SHAPES } from '../src/engine/variants';
+import { SHAPES } from '../src/engine/variants';
 
 const parse = (s: string) => [...s].map(Number);
 const classic = buildLayout({ n: 9, boxW: 3, boxH: 3, grids: [[0, 0]] });
@@ -44,7 +44,7 @@ describe('generator', () => {
   for (const shape of SHAPES)
     for (const size of shape.sizes)
       for (const difficulty of size.difficulties)
-        it(`${shape.id} ${size.label} ${difficulty}`, () => {
+        it(`${shape.id} ${size.n} ${difficulty}`, () => {
           const req = { shape: shape.id, n: size.n, difficulty };
           let ms = 0;
           const levels: number[] = [];
@@ -63,7 +63,7 @@ describe('generator', () => {
             levels.push(p.level);
             clues = p.givens.filter(Boolean).length / L.size;
           }
-          if (process.env.RUNS) console.log(`${shape.id} ${size.label} ${difficulty} levels=${levels} clues=${clues.toFixed(2)} max=${ms.toFixed(0)}ms`);
+          if (process.env.RUNS) console.log(`${shape.id} ${size.n} ${difficulty} levels=${levels} clues=${clues.toFixed(2)} max=${ms.toFixed(0)}ms`);
         }, 120_000);
 
   it('is reproducible from its seed', () => {
@@ -77,7 +77,7 @@ describe('hints', () => {
     const p = generatePuzzle({ shape: 'classic', n: 9, difficulty: 'expert', seed: 'hint' });
     const L = buildLayout(p.spec);
     const v = p.givens.slice();
-    for (let h; (h = findHint(L, v, p.solution, glyph)); ) {
+    for (let h; (h = findHint(L, v, p.solution)); ) {
       expect(v[h.cell]).toBe(0);
       v[h.cell] = h.value;
     }

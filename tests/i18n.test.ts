@@ -1,0 +1,78 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { page, stored } = vi.hoisted(() => {
+  const stored = new Map<string, string>();
+  const page = { documentElement: { lang: '', dataset: {} as Record<string, string> }, querySelector: () => null };
+  vi.stubGlobal('localStorage', { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => stored.set(k, v) });
+  vi.stubGlobal('document', page);
+  vi.stubGlobal('navigator', { languages: ['fr-CH', 'de-AT', 'en'] });
+  return { page, stored };
+});
+
+import { SHAPES } from '../src/engine/variants';
+import { updateSettings } from '../src/game/settings';
+import { errorText, language, LANGUAGES, list, percent, pickLanguage, t } from '../src/i18n';
+
+beforeEach(() => updateSettings({ language: 'auto' }));
+
+describe('choosing a language', () => {
+  it('takes the first supported one, whatever the region', () => {
+    expect(pickLanguage(['de-AT', 'en-US'])).toBe('de');
+    expect(pickLanguage(['en-GB', 'de'])).toBe('en');
+    expect(pickLanguage(['fr', 'DE'])).toBe('de');
+  });
+  it('falls back to English', () => {
+    expect(pickLanguage(['fr', 'ja'])).toBe('en');
+    expect(pickLanguage([])).toBe('en');
+    expect(pickLanguage(['constructor'])).toBe('en');
+  });
+  it('follows the device until the player chooses, and remembers the choice', () => {
+    expect(language.value).toBe('de');
+    updateSettings({ language: 'en' });
+    expect(t().nav.settings).toBe('Settings');
+    expect(page.documentElement.lang).toBe('en');
+    expect(JSON.parse(stored.get('sudowars.v1.settings')!).language).toBe('en');
+    updateSettings({ language: 'auto' });
+    expect(t().nav.settings).toBe('Einstellungen');
+    expect(page.documentElement.lang).toBe('de');
+  });
+  it('ignores a stored language that no longer exists', () => {
+    updateSettings({ language: 'xx' as 'en' });
+    expect(language.value).toBe('de');
+  });
+});
+
+it('puts error codes into the reader’s language and leaves other messages alone', () => {
+  expect(errorText('roomFull')).toBe('Dieser Raum ist voll.');
+  expect(errorText('Some library message')).toBe('Some library message');
+  expect(errorText('constructor')).toBe('constructor');
+});
+
+it('formats numbers and lists', () => {
+  expect(percent(0.426)).toBe('43\u00a0%');
+  expect(list(['Du', 'Anna'])).toBe('Du und Anna');
+});
+
+/** All texts by path. The compiler checks that none is missing; this finds empty and forgotten ones. */
+const flat = (o: unknown, path = ''): [string, unknown][] =>
+  typeof o === 'object' && o !== null ? Object.entries(o).flatMap(([k, v]) => flat(v, `${path}.${k}`)) : [[path, o]];
+
+describe.each(Object.entries(LANGUAGES))('%s', (_, { messages }) => {
+  it('has every text', () => {
+    const texts = flat(messages);
+    expect(texts.map(([p]) => p)).toEqual(flat(LANGUAGES.en.messages).map(([p]) => p));
+    expect(texts.filter(([, v]) => v === '')).toEqual([]);
+    expect(messages.ornaments.length).toBe(Math.max(...SHAPES.flatMap((s) => s.sizes.map((x) => x.n))));
+    expect(new Set(messages.ornaments).size).toBe(messages.ornaments.length);
+  });
+  it('starts spoken button labels with the visible one', () => {
+    const { pad } = messages;
+    for (const k of ['undo', 'redo', 'fill', 'clear'] as const) expect(pad[`${k}Long`].startsWith(pad[k])).toBe(true);
+  });
+  it('builds hints for every technique', () => {
+    for (const lead of ['single', 'locked', 'subset', 'chain', 'search'] as const) {
+      const text = messages.hint.house('7', 'row', lead) + messages.hint.cell('7', lead);
+      expect(text).not.toMatch(/undefined| {2}/);
+    }
+  });
+});

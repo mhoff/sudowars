@@ -1,3 +1,4 @@
+import { AppError } from '../errors';
 import type { Puzzle, PuzzleRequest } from './generator';
 
 /** Generates off the main thread. Aborting the signal stops the worker. */
@@ -12,7 +13,7 @@ export function generateAsync(req: PuzzleRequest, onProgress?: (p: number) => vo
       if (e.data.puzzle) resolve(e.data.puzzle);
       else reject(new Error(e.data.error));
     };
-    worker.onerror = (e) => { stop(); reject(new Error(e.message || 'The puzzle generator failed to load.')); };
+    worker.onerror = (e) => { stop(); reject(e.message ? new Error(e.message) : new AppError('generatorFailed')); };
     worker.postMessage(req);
   });
 }

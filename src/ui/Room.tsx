@@ -4,8 +4,10 @@ import { MODES, type MatchConfig, type MatchState, type Player } from '../match/
 import { findInviteBase, inviteBase, inviteLink, offerLink } from '../net/brokers';
 import { createInvite, type Invite } from '../net/manual';
 import type { BrokerConfig } from '../game/settings';
-import { CopyButton, Segmented, Toggle } from './common';
-import { askToLeaveRoom } from './leaving';
+import { messageOf } from '../errors';
+import { errorText, t } from '../i18n';
+import { BackTitle, Code, CopyButton, Segmented, Toggle } from './common';
+import { leaveLobby } from './leaving';
 import { Match } from './Match';
 import { describe, normalise, PuzzlePicker } from './Picker';
 import { Qr, ScanButton } from './Qr';
@@ -13,6 +15,7 @@ import { SymbolStyle } from './Symbols';
 import { go } from './router';
 import { lastRoom, leaveRoom, resumeRoom, room, saveConfig, type Room } from './session';
 
+export const playerName = (p: Player) => p.name || t().room.player(p.slot);
 export const slotColor = (slot: number) => ({ '--own': `var(--p${slot})` });
 
 /** Keeps the screen on: a sleeping host would take the match down with it. */
@@ -38,7 +41,7 @@ export function RoomPage() {
     void lastRoom().then((last) => { if (live && !room.value && !(last && resumeRoom(last))) go('multi', true); });
     return () => { live = false; };
   }, [r]);
-  return r ? <InRoom key={r.client} r={r} /> : <main class="page narrow"><p class="muted">Returning to your room…</p></main>;
+  return r ? <InRoom key={r.client} r={r} /> : <main class="page narrow"><p class="muted">{t().room.returning}</p></main>;
 }
 
 function InRoom({ r }: { r: Room }) {
@@ -47,60 +50,60 @@ function InRoom({ r }: { r: Room }) {
   const { client, host } = r;
   const st = client.state.value;
   const status = client.status.value;
+  const text = t().room;
+  const code = r.code && <Code>{r.code}</Code>;
   // Nothing to lose here: the room could not be entered or is gone.
   const out = () => { leaveRoom(); go('multi'); };
-  const askOut = () => askToLeaveRoom({ hosting: !!host, code: r.code, then: () => go('multi') });
+  const back = () => leaveLobby(r);
   if (status === 'closed') return (
-    <main class="page narrow"><h2>The host closed this room</h2>
-      <button type="button" class="btn primary" onClick={out}>Back</button></main>
+    <main class="page narrow"><h2>{text.closedByHost}</h2>
+      <button type="button" class="btn primary" onClick={out}>{t().common.back}</button></main>
   );
   if (status === 'refused' || (status === 'lost' && !st)) return (
     <main class="page narrow">
-      <h2>Could not join</h2>
-      <p class="error" role="alert">{client.error.value}</p>
+      <h2>{text.couldNotJoin}</h2>
+      <p class="error" role="alert">{errorText(client.error.value)}</p>
       <div class="row">
-        {status === 'lost' && r.code && <button type="button" class="btn primary" onClick={() => client.retry()}>Try again</button>}
-        <button type="button" class="btn" onClick={out}>Back</button>
+        {status === 'lost' && r.code && <button type="button" class="btn primary" onClick={() => client.retry()}>{t().common.tryAgain}</button>}
+        <button type="button" class="btn" onClick={out}>{t().common.back}</button>
       </div>
     </main>
   );
   if (!st && status === 'retrying') return (
-    <main class="page narrow"><h2>Returning to room <span class="code">{r.code}</span>…</h2>
-      <p class="muted" role="status">The host may be away for a moment. You will be connected as soon as they are back.</p>
-      <button type="button" class="btn" onClick={askOut}>Leave room</button></main>
+    <main class="page narrow"><BackTitle label={t().common.back} onBack={back}>{text.returningTo(code)}</BackTitle>
+      <p class="muted" role="status">{text.returningBody}</p></main>
   );
   if (!st) return (
-    <main class="page narrow"><h2>Joining {r.code ? <>room <span class="code">{r.code}</span></> : 'the match'}…</h2>
-      <p class="muted">This can take up to half a minute.</p>
-      <button type="button" class="btn" onClick={out}>Cancel</button></main>
+    <main class="page narrow"><h2>{text.joining(code)}</h2>
+      <p class="muted">{text.joiningBody}</p>
+      <button type="button" class="btn" onClick={out}>{t().common.cancel}</button></main>
   );
   if (st.puzzle && client.layout.value) return <SymbolStyle christmas={st.config.christmas}><Match r={r} st={st} /></SymbolStyle>;
   return (
     <main class="page lobby">
       <section>
-        <h2>{r.code ? <>Room <span class="code">{r.code}</span></> : 'Your room'}</h2>
-        {status !== 'open' && <p class="notice">{status === 'lost' ? client.error.value : 'Reconnecting…'}</p>}
-        {r.error && <p class="error" role="alert">{r.error}</p>}
+        <BackTitle label={t().common.back} onBack={back}>{text.title(code)}</BackTitle>
+        {status !== 'open' && <p class="notice">{status === 'lost' ? errorText(client.error.value) : text.reconnecting}</p>}
+        {r.error && <p class="error" role="alert">{r.error()}</p>}
         <Players players={st.players} you={client.slot.value} />
         {host && <Invitation r={r} />}
       </section>
       <section>{host ? <Setup host={host} st={st} /> : <Waiting st={st} />}</section>
       {host && <StartBar host={host} busy={st.phase === 'generating'} />}
-      <button type="button" class="btn quiet exit" onClick={askOut}>{host ? 'Close room' : 'Leave room'}</button>
     </main>
   );
 }
 
 const Players = ({ players, you }: { players: Player[]; you: number }) => (
   <ul class="players">
-    {players.map((p) => <li key={p.slot} style={slotColor(p.slot)}><i class="swatch" />{p.name}{p.slot === you && <small>you</small>}</li>)}
+    {players.map((p) => <li key={p.slot} style={slotColor(p.slot)}><i class="swatch" />{playerName(p)}{p.slot === you && <small>{t().room.you}</small>}</li>)}
   </ul>
 );
 
 export const Invitation = ({ r }: { r: Room }) => (
   <>
     {r.broker.kind !== 'local' && !inviteBase.value && (
-      <p class="notice">Invite links from here only open on this device. To invite others, start the server with “npm run lan”.</p>
+      <p class="notice">{t().room.onlyThisDevice}</p>
     )}
     {r.code ? <CodeInvite r={r} /> : <ManualInvite host={r.host!} cfg={r.broker} />}
   </>
@@ -112,8 +115,8 @@ function CodeInvite({ r }: { r: Room }) {
     <div class="invite">
       {r.broker.kind !== 'local' && <Qr text={link} />}
       <div>
-        <p>{r.broker.kind === 'local' ? 'Open this link in another window of this browser.' : 'Others can scan this, open the link or type the code.'}</p>
-        <CopyButton text={link} label="Copy invite link" />
+        <p>{r.broker.kind === 'local' ? t().room.openHere : t().room.shareCode}</p>
+        <CopyButton text={link} label={t().room.copyLink} />
       </div>
     </div>
   );
@@ -129,7 +132,7 @@ function ManualInvite({ host, cfg }: { host: MatchHost; cfg: BrokerConfig }) {
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError('');
-    try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    try { await fn(); } catch (e) { setError(messageOf(e)); }
     setBusy(false);
   };
   const create = () => run(async () => { open.current?.cancel(); open.current = await createInvite(cfg); setInvite(open.current); });
@@ -139,51 +142,53 @@ function ManualInvite({ host, cfg }: { host: MatchHost; cfg: BrokerConfig }) {
     setInvite(null);
     setReply('');
   });
+  const text = t().room;
   if (!invite) return (
-    <div class="invite-manual"><p>Each player needs their own invite.</p>
-      <button type="button" class="btn primary" disabled={busy} onClick={create}>{busy ? 'Preparing invite…' : 'Invite a player'}</button>
-      {error && <p class="error" role="alert">{error}</p>}</div>
+    <div class="invite-manual"><p>{text.ownInvite}</p>
+      <button type="button" class="btn primary" disabled={busy} onClick={create}>{busy ? text.preparing : text.invitePlayer}</button>
+      {error && <p class="error" role="alert">{errorText(error)}</p>}</div>
   );
   return (
     <div class="invite-manual">
-      <p>1. Let the other player scan this, or send them the link.</p>
+      <p>{text.step1}</p>
       <Qr text={offerLink(invite.code)} />
-      <CopyButton text={offerLink(invite.code)} label="Copy invite link" />
-      <p>2. Enter the reply code they get.</p>
-      <textarea aria-label="Reply code" rows={3} value={reply} onInput={(e) => setReply(e.currentTarget.value)} />
+      <CopyButton text={offerLink(invite.code)} label={t().room.copyLink} />
+      <p>{text.step2}</p>
+      <textarea aria-label={text.replyCode} rows={3} value={reply} onInput={(e) => setReply(e.currentTarget.value)} />
       <div class="row">
-        <button type="button" class="btn primary" disabled={busy || !reply.trim()} onClick={() => accept(reply)}>{busy ? 'Connecting…' : 'Connect'}</button>
+        <button type="button" class="btn primary" disabled={busy || !reply.trim()} onClick={() => accept(reply)}>{busy ? text.connecting : text.connect}</button>
         <ScanButton onScan={(t) => { setReply(t); void accept(t); }} />
-        <button type="button" class="btn quiet" onClick={() => { invite.cancel(); open.current = null; setInvite(null); setError(''); }}>Cancel</button>
+        <button type="button" class="btn quiet" onClick={() => { invite.cancel(); open.current = null; setInvite(null); setError(''); }}>{t().common.cancel}</button>
       </div>
-      {error && <p class="error" role="alert">{error}</p>}
+      {error && <p class="error" role="alert">{errorText(error)}</p>}
     </div>
   );
 }
 
 function Setup({ host, st }: { host: MatchHost; st: MatchState }) {
   const c = st.config;
+  const text = t().room;
   const set = (patch: Partial<MatchConfig>) => { const next = { ...c, ...patch }; saveConfig(next); host.configure(next); };
   return (
     <>
       <fieldset class="modes">
-        <legend>Mode</legend>
+        <legend>{text.mode}</legend>
         {MODES.map((m) => (
-          <label key={m.id} class={m.id === c.mode ? 'on' : ''}>
-            <input type="radio" name="mode" checked={m.id === c.mode} onChange={() => set({ mode: m.id })} />
-            <strong>{m.name}</strong><span>{m.about}</span>
+          <label key={m} class={m === c.mode ? 'on' : ''}>
+            <input type="radio" name="mode" checked={m === c.mode} onChange={() => set({ mode: m })} />
+            <strong>{t().modes[m].name}</strong><span>{t().modes[m].about}</span>
           </label>
         ))}
       </fieldset>
       {c.mode === 'claim' && (
         <div class="row wide">
-          <Segmented label="Wrong digit costs" value={c.penalty} options={[0, 1, 2].map((v) => ({ value: v, label: v === 1 ? '1 point' : v ? `${v} points` : 'Nothing' }))} onChange={(penalty) => set({ penalty })} />
-          <Segmented label="and locks you out for" value={c.lockout} options={[0, 3, 5, 10].map((v) => ({ value: v, label: `${v} s` }))} onChange={(lockout) => set({ lockout })} />
+          <Segmented label={text.penalty} value={c.penalty} options={[0, 1, 2].map((v) => ({ value: v, label: text.points(v) }))} onChange={(penalty) => set({ penalty })} />
+          <Segmented label={text.lockout} value={c.lockout} options={[0, 3, 5, 10].map((v) => ({ value: v, label: `${v} s` }))} onChange={(lockout) => set({ lockout })} />
         </div>
       )}
-      {c.mode === 'coop' && <Toggle label="Mark mistakes right away" checked={c.showMistakes} onChange={(showMistakes) => set({ showMistakes })} />}
+      {c.mode === 'coop' && <Toggle label={t().settings.showMistakes} checked={c.showMistakes} onChange={(showMistakes) => set({ showMistakes })} />}
       <PuzzlePicker value={c} onChange={(p) => set(normalise(p))} />
-      {st.players.length < 2 && <p class="muted">Nobody else is here yet. You can start now, and others can join later.</p>}
+      {st.players.length < 2 && <p class="muted">{text.nobodyYet}</p>}
     </>
   );
 }
@@ -191,28 +196,27 @@ function Setup({ host, st }: { host: MatchHost; st: MatchState }) {
 /** Stays in view while the host scrolls through the options. */
 function StartBar({ host, busy }: { host: MatchHost; busy: boolean }) {
   const [error, setError] = useState('');
-  const start = () => { setError(''); host.start().catch((e) => setError(`Could not create a puzzle: ${e instanceof Error ? e.message : e}`)); };
+  const start = () => { setError(''); host.start().catch((e) => setError(messageOf(e))); };
   return (
     <div class="start-bar">
-      {error && <p class="error" role="alert">{error}</p>}
-      <button type="button" class="btn primary big" disabled={busy} onClick={start}>{busy ? 'Creating puzzle…' : 'Start match'}</button>
+      {error && <p class="error" role="alert">{t().puzzle.failed(errorText(error))}</p>}
+      <button type="button" class="btn primary big" disabled={busy} onClick={start}>{busy ? t().puzzle.creating : t().room.start}</button>
     </div>
   );
 }
 
 function rulesOf({ mode, penalty, lockout, showMistakes }: MatchConfig): string {
-  if (mode === 'coop') return showMistakes ? 'Mistakes are marked right away.' : 'Mistakes are not marked.';
-  if (mode === 'race') return 'A full board with a mistake does not count. You are told that something is wrong, but not where.';
-  const cost = [penalty > 0 && `costs ${penalty} ${penalty === 1 ? 'point' : 'points'}`, lockout > 0 && `locks you out for ${lockout} seconds`].filter(Boolean);
-  return `A wrong digit ${cost.length ? cost.join(' and ') : 'has no penalty'}.`;
+  if (mode === 'coop') return t().rules.coop(showMistakes);
+  if (mode === 'race') return t().rules.race;
+  return t().rules.claim(penalty, lockout);
 }
 
 function Waiting({ st }: { st: MatchState }) {
-  const m = MODES.find((x) => x.id === st.config.mode)!;
+  const m = t().modes[st.config.mode];
   return (
     <div class="card">
-      <h3>{m.name}</h3><p>{m.about}</p><p>{rulesOf(st.config)}</p><p>Puzzle: {describe(st.config)}</p>
-      <p class="muted">{st.phase === 'generating' ? 'Creating the puzzle…' : 'Waiting for the host to start.'}</p>
+      <h3>{m.name}</h3><p>{m.about}</p><p>{rulesOf(st.config)}</p><p>{t().room.puzzle(describe(st.config))}</p>
+      <p class="muted">{st.phase === 'generating' ? t().puzzle.creating : t().room.waiting}</p>
     </div>
   );
 }

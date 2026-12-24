@@ -91,7 +91,7 @@ describe('race', () => {
     const { a, b, empty, right, wrong } = await begin('race');
     empty.forEach((c, i) => a.setValue(c, i ? right(c) : wrong(c), true));
     await tick();
-    expect(a.notice.value).toMatch(/something is wrong/);
+    expect(a.rejected.value).toBe(true);
     expect(b.board.value.values).toEqual(puzzle.givens);
     expect(b.state.value!.players[0].filled).toBe(16);
     empty.forEach((c) => b.setValue(c, right(c), true));

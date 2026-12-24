@@ -1,4 +1,5 @@
 import { effect, signal } from '@preact/signals';
+import type { Language } from '../i18n';
 import { load, save } from './storage';
 
 export type BrokerKind = 'peerjs' | 'nostr' | 'mqtt' | 'torrent' | 'manual' | 'local';
@@ -17,6 +18,8 @@ export interface BrokerConfig {
 
 export interface Settings {
   name: string;
+  /** 'auto' follows the device. */
+  language: 'auto' | Language;
   theme: 'auto' | 'light' | 'dark';
   /** Mark wrong entries as soon as they are made. */
   showMistakes: boolean;
@@ -35,7 +38,7 @@ export const DEFAULT_BROKER: BrokerConfig = {
 };
 
 const DEFAULTS: Settings = {
-  name: '', theme: 'auto', showMistakes: true, tidyNotes: true, digitFirst: false, broker: DEFAULT_BROKER,
+  name: '', language: 'auto', theme: 'auto', showMistakes: true, tidyNotes: true, digitFirst: false, broker: DEFAULT_BROKER,
 };
 
 const stored = load<Partial<Settings>>('settings', {});

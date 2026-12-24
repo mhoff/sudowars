@@ -2,6 +2,7 @@ import { useMemo } from 'preact/hooks';
 import { buildLayout, type Layout } from '../engine/layout';
 import { makeRng } from '../engine/rng';
 import { makeSpec, shapeById, SHAPES, type Difficulty, type ShapeId } from '../engine/variants';
+import { t } from '../i18n';
 import { capital, Segmented } from './common';
 import { Lines } from './Lines';
 import { Sym, SymbolStyle } from './Symbols';
@@ -22,9 +23,10 @@ export function normalise(c: Choice): Choice {
   return { christmas: !!c.christmas, shape: c.shape, n: size.n, difficulty: size.difficulties.includes(c.difficulty) ? c.difficulty : size.difficulties.at(-1)! };
 }
 
+const sizeLabel = (shape: ShapeId, n: number) => { const g = shapeById(shape)?.grids; return g ? t().puzzle.grids(g) : `${n}×${n}`; };
+
 export function describe(c: Choice): string {
-  const s = shapeById(c.shape);
-  return `${s?.name} ${s?.sizes.find((x) => x.n === c.n)?.label}, ${c.difficulty}${c.christmas ? ', Christmas' : ''}`;
+  return `${t().shapes[c.shape]?.name} ${sizeLabel(c.shape, c.n)}, ${t().difficulties[c.difficulty]}${c.christmas ? `, ${t().puzzle.christmas}` : ''}`;
 }
 
 export function PuzzlePicker({ value, onChange }: { value: Choice; onChange: (c: Choice) => void }) {
@@ -35,21 +37,21 @@ export function PuzzlePicker({ value, onChange }: { value: Choice; onChange: (c:
   return (
     <div class="picker">
       <fieldset class="shapes">
-        <legend>Shape</legend>
+        <legend>{t().puzzle.shape}</legend>
         <div>
           {cards.map(({ s, L }) => (
             <label key={s.id} class={s.id === value.shape ? 'on' : ''}>
               <input type="radio" name="shape" checked={s.id === value.shape} onChange={() => set({ shape: s.id })} />
               <Lines L={L} thumb />
-              {s.name}
+              {t().shapes[s.id].name}
             </label>
           ))}
         </div>
       </fieldset>
-      <p class="rule">{shape.rule}</p>
-      {shape.sizes.length > 1 && <Segmented label="Size" value={value.n} options={shape.sizes.map((s) => ({ value: s.n, label: s.label }))} onChange={(n) => set({ n })} />}
-      <Segmented label="Difficulty" value={value.difficulty} options={size.difficulties.map((d) => ({ value: d, label: capital(d) }))} onChange={(difficulty) => set({ difficulty })} />
-      <Segmented label="Symbols" value={value.christmas ? 'christmas' : 'digits'} options={[{ value: 'digits', label: 'Digits' }, { value: 'christmas', label: 'Christmas ornaments' }]} onChange={(s) => set({ christmas: s === 'christmas' })} />
+      <p class="rule">{t().shapes[shape.id].rule}</p>
+      {shape.sizes.length > 1 && <Segmented label={t().puzzle.size} value={value.n} options={shape.sizes.map((s) => ({ value: s.n, label: sizeLabel(shape.id, s.n) }))} onChange={(n) => set({ n })} />}
+      <Segmented label={t().puzzle.difficulty} value={value.difficulty} options={size.difficulties.map((d) => ({ value: d, label: capital(t().difficulties[d]) }))} onChange={(difficulty) => set({ difficulty })} />
+      <Segmented label={t().puzzle.symbols} value={value.christmas ? 'christmas' : 'digits'} options={[{ value: 'digits', label: t().puzzle.digits }, { value: 'christmas', label: t().puzzle.ornaments }]} onChange={(s) => set({ christmas: s === 'christmas' })} />
       {value.christmas && <SymbolStyle christmas><div class="orn-row">{Array.from({ length: value.n }, (_, i) => <Sym key={i} v={i + 1} />)}</div></SymbolStyle>}
     </div>
   );

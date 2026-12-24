@@ -4,6 +4,7 @@ import { randomCode } from '../engine/rng';
 import { isValidChoice } from '../engine/variants';
 import { fullMask } from '../engine/solver';
 import { isCorrect, valueChanges } from '../game/board';
+import { AppError, type ErrorCode } from '../errors';
 import type { Link } from '../net/link';
 import {
   COUNTDOWN, MAX_PLAYERS, PROTOCOL, SILENCE_LIMIT,
@@ -133,7 +134,7 @@ export class MatchHost {
   async start(): Promise<void> {
     if (this.phase !== 'lobby' && this.phase !== 'done') return;
     const { shape, n, difficulty } = this.config;
-    if (!isValidChoice(shape, n, difficulty)) throw new Error('That puzzle type is not available.');
+    if (!isValidChoice(shape, n, difficulty)) throw new AppError('puzzleUnavailable');
     this.reset('generating');
     this.broadcastSync();
     const job = (this.job = new AbortController());
@@ -217,9 +218,9 @@ export class MatchHost {
 
   private hello(link: Link, msg: Extract<ToHost, { t: 'hello' }>): void {
     if (this.seats.some((s) => s.link === link)) return;
-    const refuse = (reason: string) => link.send({ t: 'refused', reason } satisfies ToClient);
-    if (msg.proto !== PROTOCOL) return refuse('The host runs a different version of Sudowars. Reload both devices.');
-    if (typeof msg.key !== 'string' || msg.key.length < 8 || msg.key.length > 64) return refuse('Invalid request.');
+    const refuse = (reason: ErrorCode) => link.send({ t: 'refused', reason } satisfies ToClient);
+    if (msg.proto !== PROTOCOL) return refuse('differentVersion');
+    if (typeof msg.key !== 'string' || msg.key.length < 8 || msg.key.length > 64) return refuse('invalidRequest');
     const name = String(msg.name ?? '').trim().slice(0, 20);
     let seat = this.seats.find((s) => s.key === msg.key);
     if (seat) {
@@ -231,10 +232,10 @@ export class MatchHost {
     } else {
       const used = new Set(this.seats.map((s) => s.player.slot));
       const slot = Array.from({ length: MAX_PLAYERS }, (_, i) => i + 1).find((i) => !used.has(i));
-      if (!slot) return refuse('This room is full.');
+      if (!slot) return refuse('roomFull');
       seat = {
         key: msg.key, link, heard: 0, lockedUntil: 0,
-        player: { slot, name: name || `Player ${slot}`, online: true, score: 0, misses: 0, filled: 0 },
+        player: { slot, name, online: true, score: 0, misses: 0, filled: 0 },
       };
       this.seats.push(seat);
     }

@@ -1,6 +1,7 @@
 import { effect, signal } from '@preact/signals';
 import type { Language } from '../i18n';
 import { load, save } from './storage';
+import type { Theme } from './themes';
 
 export type BrokerKind = 'peerjs' | 'nostr' | 'mqtt' | 'torrent' | 'manual' | 'local';
 
@@ -20,7 +21,7 @@ export interface Settings {
   name: string;
   /** 'auto' follows the device. */
   language: 'auto' | Language;
-  theme: 'auto' | 'light' | 'dark';
+  theme: Theme;
   /** Mark wrong entries as soon as they are made. */
   showMistakes: boolean;
   tidyNotes: boolean;
@@ -51,8 +52,3 @@ export const updateBroker = (patch: Partial<BrokerConfig>) =>
   updateSettings({ broker: { ...settings.value.broker, ...patch } });
 
 effect(() => { save('settings', settings.value); });
-effect(() => {
-  const { theme } = settings.value;
-  if (theme === 'auto') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = theme;
-});

@@ -8,6 +8,7 @@ import { load, remove, save } from '../game/storage';
 import { MatchClient } from '../match/client';
 import { MatchHost, type HostSave } from '../match/host';
 import type { MatchConfig } from '../match/protocol';
+import { isOnline } from '../net/online';
 import { openBroker } from '../net/brokers';
 import { loopback, type HostEndpoint, type Link } from '../net/link';
 
@@ -162,7 +163,7 @@ export async function hostRoom(broker: BrokerConfig): Promise<void> {
 }
 
 function startGuest(broker: BrokerConfig, code: string, key: string, returning: boolean): void {
-  const client = new MatchClient(async (signal) => (await openBroker(broker)).join(code, signal), { key, name: name(), canReconnect: true, returning });
+  const client = new MatchClient(async (signal, opts) => (await openBroker(broker)).join(code, signal, opts), { key, name: name(), canReconnect: true, returning, isOnline: broker.kind === 'local' ? undefined : isOnline });
   room.value = { client, host: null, code, broker, endpoint: null, error: null };
   // Only a room that let us in is worth coming back to.
   client.status.subscribe((s) => {
@@ -216,3 +217,5 @@ const wake = () => {
 document.addEventListener('visibilitychange', wake);
 addEventListener('pageshow', wake);
 addEventListener('online', () => { hiddenAt = 0; wake(); });
+// Do not wait for the silence to be noticed.
+addEventListener('offline', () => room.value?.client.wake());

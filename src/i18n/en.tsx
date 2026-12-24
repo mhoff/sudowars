@@ -3,6 +3,7 @@ import type { House } from '../engine/layout';
 import type { Technique } from '../engine/logic';
 import type { Difficulty, ShapeId, SymbolSet } from '../engine/variants';
 import type { BrokerKind } from '../game/settings';
+import type { Theme } from '../game/themes';
 import type { Mode } from '../match/protocol';
 
 type Node = ComponentChildren;
@@ -126,10 +127,10 @@ export const en = {
     title: (code: Node): Node => (code ? <>Room {code}</> : 'Your room'),
     returning: 'Returning to your room…',
     returningTo: (code: Node): Node => <>Returning to room {code}…</>,
-    returningBody: 'The host may be away for a moment. You will be connected as soon as they are back.',
+    returningBody: 'You will be connected as soon as possible.',
     joining: (code: Node): Node => (code ? <>Joining room {code}…</> : 'Joining the match…'),
     joiningBody: 'This can take up to half a minute.',
-    closedByHost: 'The host closed this room', couldNotJoin: 'Could not join', reconnecting: 'Reconnecting…',
+    closedByHost: 'The host closed this room', couldNotJoin: 'Could not join',
     notReachable: (why: string) => `Others cannot join yet. ${why} Trying again…`,
     hosting: (code: Node): Node => (code ? <>You are hosting room {code}.</> : 'You are hosting a match.'),
     stillIn: (code: Node): Node => (code ? <>You are still in room {code}.</> : 'You are still in a match.'),
@@ -144,6 +145,17 @@ export const en = {
     mode: 'Mode', penalty: 'Wrong digit costs', points: (n: number) => (n ? count(n, 'point', 'points') : 'Nothing'),
     lockout: 'and locks you out for', nobodyYet: 'Nobody else is here yet. You can start now, and others can join later.',
     start: 'Start match', waiting: 'Waiting for the host to start.', puzzle: (puzzle: string) => `Puzzle: ${puzzle}`,
+  },
+
+  connection: {
+    you: 'You', server: 'Server', host: 'Host', others: 'Others',
+    reconnecting: 'Connection lost. Reconnecting…',
+    trouble: {
+      offline: 'You are offline. Reconnecting…',
+      broker: 'You are online, but the server that helps the devices find each other is not answering. Reconnecting…',
+      host: 'The host is not answering. They may be offline or in another app. Reconnecting…',
+    },
+    hostOffline: 'You are offline. The others cannot reach this device.',
   },
 
   modes: {
@@ -170,7 +182,6 @@ export const en = {
     took: (name: string | null) => `${name ?? 'You'} took a cell.`,
     missed: (name: string | null) => `${name ?? 'You'} missed.`,
     locked: (seconds: number) => `Wrong digit. Locked for ${seconds} s.`,
-    reconnecting: 'Connection lost. Reconnecting…',
     needInvite: 'Ask for a new invite to get your seat back.', answerInvite: 'Answer an invite',
     seatKept: 'Players who lost their connection get their seat back.',
     solvedTogether: (time: string) => `Solved together in ${time}`, solvedIn: (time: string) => `Solved in ${time}.`,
@@ -199,9 +210,11 @@ export const en = {
   },
 
   settings: {
-    display: 'Display', language: 'Language', automatic: 'Automatic',
+    display: 'Display', language: 'Language',
     automaticLanguage: (name: Node): Node => <>Automatic ({name})</>,
-    appearance: 'Appearance', light: 'Light', dark: 'Dark',
+    appearance: 'Appearance',
+    themes: { auto: 'Automatic', light: 'Light / Blue', dark: 'Dark green / Blue', 'black-blue': 'Black / Blue', 'black-pink': 'Black / Pink' } satisfies Record<Theme, string>,
+    linkedTheme: 'This theme comes from the link you opened and is not saved.', keepTheme: 'Keep it', ownTheme: 'Back to my theme',
     playing: 'Playing',
     showMistakes: 'Mark mistakes right away', showMistakesHint: 'When off, only repeated digits are marked.',
     tidyNotes: 'Tidy up notes', tidyNotesHint: 'Placing a digit removes it from notes in the same row, column and box.',
@@ -251,6 +264,7 @@ export const en = {
     gotInviteCode: 'That is an invite code. Paste the reply code from the other player.',
     devicesUnreachable: 'The devices could not reach each other. Put both on the same network and try again.',
     connectionLost: 'The connection to the host was lost.',
+    offline: 'You are offline. Check the internet connection of this device.',
     connectionFailed: 'Connection failed.',
     cancelled: 'Cancelled',
     differentVersion: 'The host runs a different version of Sudowars. Reload both devices.',

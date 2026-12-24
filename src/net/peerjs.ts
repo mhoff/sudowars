@@ -5,6 +5,10 @@ import { iceServers } from './ice';
 import { JOIN_TIMEOUT, Link, withTimeout, type Broker } from './link';
 
 const PREFIX = 'sudowars-';
+/** Calls overlap, so that slow connections get time to open while newer ones are tried. */
+const CALL_AGAIN = 2500;
+const MAX_CALLS = 5;
+const BROKER_TIMEOUT = 10_000;
 const NO_ANSWER = 'brokerSilent' satisfies ErrorCode;
 
 function options(cfg: BrokerConfig): PeerOptions {
@@ -63,22 +67,46 @@ export const peerjsBroker = (cfg: BrokerConfig): Broker => ({
     return {
       close: () => { closed = true; peer.destroy(); },
       wake: () => {
+        if (peer.disconnected) return reconnect();
         // The socket may look open although the network dropped it during sleep.
-        if (!peer.disconnected && !peer.destroyed) peer.disconnect();
+        if (!peer.destroyed) peer.disconnect();
         setTimeout(reconnect, 500);
       },
     };
   },
-  join(room, signal) {
+  join(room, signal, { returning = false, reached } = {}) {
     const peer = new Peer(options(cfg));
     const connect = async () => {
-      await opened(peer);
+      await withTimeout(opened(peer), BROKER_TIMEOUT, NO_ANSWER);
+      reached?.();
       return new Promise<Link>((resolve, reject) => {
-        peer.on('error', (e) => reject(new Error(explain(e))));
-        const conn = peer.connect(PREFIX + room, { reliable: true, serialization: 'json' });
-        const link = wrap(conn);
-        link.onClose(() => peer.destroy());
-        conn.once('open', () => resolve(link));
+        const calls: Link[] = [];
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let answered = false;
+        const call = () => {
+          if (answered || peer.destroyed) return;
+          const conn = peer.connect(PREFIX + room, { reliable: true, serialization: 'json' });
+          const link = wrap(conn);
+          calls.push(link);
+          if (calls.length > MAX_CALLS) calls.shift()!.close();
+          conn.once('open', () => {
+            if (answered) return link.close();
+            answered = true;
+            clearTimeout(timer);
+            calls.forEach((l) => l !== link && l.close());
+            link.onClose(() => peer.destroy());
+            resolve(link);
+          });
+          // A call made while the host's phone sleeps is never answered, even once it wakes up.
+          if (returning) timer = setTimeout(call, CALL_AGAIN);
+        };
+        peer.on('error', (e) => {
+          if (returning && e.type === 'peer-unavailable') return; // the next call may get through
+          clearTimeout(timer);
+          reject(new Error(explain(e)));
+        });
+        peer.on('close', () => clearTimeout(timer));
+        call();
       });
     };
     return withTimeout(connect(), JOIN_TIMEOUT, 'hostSilent', () => peer.destroy(), signal);

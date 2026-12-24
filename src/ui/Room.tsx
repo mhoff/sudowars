@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { MatchHost } from '../match/host';
 import { MODES, type MatchConfig, type MatchState, type Player } from '../match/protocol';
 import { findInviteBase, inviteBase, inviteLink, offerLink } from '../net/brokers';
+import { connected } from '../net/online';
 import { createInvite, type Invite } from '../net/manual';
 import { symbolsOf } from '../engine/variants';
 import type { BrokerConfig } from '../game/settings';
 import { messageOf } from '../errors';
 import { errorText, t } from '../i18n';
 import { BackTitle, Code, CopyButton, Segmented, Toggle } from './common';
+import { HostOffline, Reconnecting } from './Connection';
 import { leaveLobby } from './leaving';
 import { Match } from './Match';
 import { describe, normalise, PuzzlePicker } from './Picker';
@@ -72,7 +74,7 @@ function InRoom({ r }: { r: Room }) {
   );
   if (!st && status === 'retrying') return (
     <main class="page narrow"><BackTitle label={t().common.back} onBack={back}>{text.returningTo(code)}</BackTitle>
-      <p class="muted" role="status">{text.returningBody}</p></main>
+      <p class="muted" role="status">{client.trouble.value ? <Reconnecting trouble={client.trouble.value} /> : text.returningBody}</p></main>
   );
   if (!st) return (
     <main class="page narrow"><h2>{text.joining(code)}</h2>
@@ -84,7 +86,8 @@ function InRoom({ r }: { r: Room }) {
     <main class="page lobby">
       <section>
         <BackTitle label={t().common.back} onBack={back}>{text.title(code)}</BackTitle>
-        {status !== 'open' && <p class="notice">{status === 'lost' ? errorText(client.error.value) : text.reconnecting}</p>}
+        {status !== 'open' && <p class="notice">{status === 'lost' ? errorText(client.error.value) : <Reconnecting trouble={client.trouble.value} />}</p>}
+        {host && r.broker.kind !== 'local' && !connected.value && <p class="notice" role="status"><HostOffline /></p>}
         {r.error && <p class="error" role="alert">{r.error()}</p>}
         <Players players={st.players} you={client.slot.value} />
         {host && <Invitation r={r} />}

@@ -4,8 +4,14 @@ import { bit } from '../engine/solver';
 import * as B from '../game/board';
 import { load, save } from '../game/storage';
 import { messageOf, type ErrorCode } from '../errors';
-import type { Link } from '../net/link';
+import type { JoinOptions, Link } from '../net/link';
 import { PING_EVERY, PROTOCOL, SILENCE_LIMIT, type MatchState, type ToClient, type ToHost } from './protocol';
+
+/** What stands between a player and the room: their own connection, the broker, or the host. */
+export type Trouble = 'offline' | 'broker' | 'host';
+const BROKER_ERRORS: string[] = ['brokerLost', 'brokerUnreachable', 'brokerSilent'] satisfies ErrorCode[];
+/** Most hosts answer right away, so blame them only after a moment. */
+const HOST_GRACE = 2000;
 
 export type ConnStatus = 'connecting' | 'open' | 'retrying' | 'lost' | 'refused' | 'closed';
 
@@ -19,6 +25,8 @@ export class MatchClient {
   readonly status = signal<ConnStatus>('connecting');
   /** An error code or a library's message. */
   readonly error = signal('');
+  /** Why reconnecting takes a while. Empty until that is known. */
+  readonly trouble = signal<Trouble | ''>('');
   readonly slot = signal(0);
   readonly state = signal<MatchState | null>(null);
   readonly layout = signal<Layout | null>(null);
@@ -56,9 +64,9 @@ export class MatchClient {
   private skipWait: (() => void) | null = null;
 
   constructor(
-    private readonly connect: (signal: AbortSignal) => Promise<Link>,
+    private readonly connect: (signal: AbortSignal, opts: JoinOptions) => Promise<Link>,
     /** `returning` keeps trying from the start, for a player who was in the room before. */
-    private readonly opts: { key: string; name: string; canReconnect: boolean; returning?: boolean },
+    private readonly opts: { key: string; name: string; canReconnect: boolean; returning?: boolean; isOnline?: () => Promise<boolean> },
   ) {
     this.pinger = setInterval(() => {
       const now = Date.now();
@@ -90,8 +98,9 @@ export class MatchClient {
       }
       this.tries++;
       try {
-        mine.since = Date.now();
-        const link = await this.connect(mine.abort.signal);
+        const since = (mine.since = Date.now());
+        const reached = () => void setTimeout(() => { if (!stale() && mine.since === since) this.trouble.value = 'host'; }, HOST_GRACE);
+        const link = await this.connect(mine.abort.signal, { returning: persistent, reached });
         if (stale()) return link.close();
         this.attempt = null;
         this.link = link;
@@ -102,7 +111,14 @@ export class MatchClient {
         return;
       } catch (e) {
         if (stale()) return;
-        this.error.value = messageOf(e) || ('connectionFailed' satisfies ErrorCode);
+        const error = messageOf(e) || ('connectionFailed' satisfies ErrorCode);
+        mine.since = 0; // so that a late timer does not blame the host
+        if (BROKER_ERRORS.includes(error)) {
+          const online = await this.isOnline();
+          if (stale()) return;
+          this.trouble.value = online ? 'broker' : 'offline';
+        }
+        this.error.value = this.trouble.value === 'offline' ? ('offline' satisfies ErrorCode) : error;
         if (!persistent) {
           this.attempt = null;
           this.status.value = 'lost';
@@ -119,12 +135,16 @@ export class MatchClient {
     this.pending.value = {};
     if (this.opts.canReconnect) {
       this.status.value = 'retrying';
+      // Losing one's own network is the most common reason and quick to find out.
+      void this.isOnline().then((online) => { if (!online && this.status.value === 'retrying' && !this.trouble.value) this.trouble.value = 'offline'; });
       void this.open(true);
     } else {
       this.error.value = 'connectionLost' satisfies ErrorCode;
       this.status.value = 'lost';
     }
   }
+
+  private isOnline(): Promise<boolean> { return this.opts.isOnline?.() ?? Promise.resolve(true); }
 
   /** Call when the app returns to the foreground or the network comes back. */
   wake(): void {
@@ -147,6 +167,7 @@ export class MatchClient {
   retry(): void {
     if (this.status.value !== 'lost' || !this.opts.canReconnect) return;
     this.status.value = 'connecting';
+    this.trouble.value = '';
     void this.open(false);
   }
 
@@ -181,6 +202,7 @@ export class MatchClient {
         this.slot.value = m.slot;
         this.status.value = 'open';
         this.tries = 0;
+        this.trouble.value = '';
         this.error.value = '';
         break;
       case 'refused':

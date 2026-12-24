@@ -54,6 +54,10 @@ Each puzzle can show Christmas ornaments or Warcraft III / DotA heroes instead o
 
 The address of the start page holds the selected shape, size, difficulty and symbols, for example `#/?shape=jigsaw&size=9&difficulty=hard&symbols=dota`. **Share** sends this link. It opens with the same selection; each player then gets a newly generated puzzle of that type.
 
+## Themes
+
+Themes are named after their background and highlight colour; choose one under **Settings → Appearance**. Automatic follows the device. Adding `?theme=black-pink` to the address (`auto`, `light`, `dark`, `black-blue` or `black-pink`) uses that theme for this visit without changing the saved one: `https://sudowars.mhoff.net/?theme=black-pink`.
+
 ## Languages
 
 English and German. The app follows the browser's language list, which normally mirrors the device, and falls back to English. **Settings → Language** overrides this and is remembered on the device. Everyone in a room sees their own language.

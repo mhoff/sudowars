@@ -60,6 +60,13 @@ export interface HostEndpoint {
   close(): void;
 }
 
+export interface JoinOptions {
+  /** The room is known to exist, so a host that does not answer is probably just asleep. */
+  returning?: boolean;
+  /** Called when the broker answers. From then on, only the host is missing. */
+  reached?: () => void;
+}
+
 /**
  * A way for devices to find each other by room code. To add another channel
  * (say, a native Bluetooth bridge), implement this and register it in brokers.ts.
@@ -67,7 +74,7 @@ export interface HostEndpoint {
 export interface Broker {
   /** `token` proves ownership of the room code when the host comes back to it. `onError` gets an error code or a library's message. */
   host(room: string, token: string, onLink: (link: Link) => void, onError: (error: string) => void): Promise<HostEndpoint>;
-  join(room: string, signal: AbortSignal): Promise<Link>;
+  join(room: string, signal: AbortSignal, opts?: JoinOptions): Promise<Link>;
 }
 
 export const JOIN_TIMEOUT = 30_000;

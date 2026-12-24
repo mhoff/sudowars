@@ -282,6 +282,39 @@ describe('connections', () => {
     expect(b.status.value).toBe('open');
   });
 
+  it.each([
+    ['their own connection', false, null, 'offline'],
+    ['the broker', true, null, 'broker'],
+    ['the host', true, 2500, 'host'],
+  ] as const)('tells a player when %s is the problem', async (_, online, reachedFor, trouble) => {
+    let first = true;
+    const c = new MatchClient((_signal, { reached }) => {
+      if (first) { first = false; const [x, y] = loopback(); setTimeout(() => x.close(), 1000); return Promise.resolve(y); }
+      if (!reachedFor) return Promise.reject(new Error('brokerUnreachable'));
+      reached!();
+      return new Promise(() => {});
+    }, { key: 'x'.repeat(10), name: '', canReconnect: true, isOnline: () => Promise.resolve(online) });
+    cleanup.push(() => c.dispose());
+    await tick(1001);
+    expect(c.status.value).toBe('retrying');
+    if (reachedFor) { await tick(1500); expect(c.trouble.value).toBe(''); } // not before the host had a chance
+    await tick(4000);
+    expect(c.trouble.value).toBe(trouble);
+  });
+
+  it('forgets the trouble once reconnected', async () => {
+    const { b } = await begin('coop');
+    const original = (b as any).connect;
+    (b as any).connect = () => Promise.reject(new Error('brokerSilent'));
+    b.links[0].close();
+    await tick(1000);
+    expect(b.trouble.value).toBe('broker');
+    (b as any).connect = original;
+    await tick(5000);
+    expect(b.status.value).toBe('open');
+    expect(b.trouble.value).toBe('');
+  });
+
   it('replaces a connection that died during sleep', async () => {
     const { b } = await begin('coop');
     (b.links[0] as any).tx = () => {}; // looks open, reaches nobody

@@ -3,11 +3,13 @@ import { conflicts } from '../game/board';
 import { settings } from '../game/settings';
 import { errorText, list, percent, t } from '../i18n';
 import type { MatchState } from '../match/protocol';
+import { connected } from '../net/online';
 import { Board } from './Board';
 import { Code, formatTime, Icon, Overlay, useTick } from './common';
 import { useBoardInput } from './input';
 import { Pad } from './Pad';
 import { describe } from './Picker';
+import { HostOffline, Reconnecting } from './Connection';
 import { leaveLobby, leaveMatch } from './leaving';
 import { Invitation, playerName, slotColor } from './Room';
 import { setGuard } from './router';
@@ -110,7 +112,9 @@ export function Match({ r, st }: { r: Room; st: MatchState }) {
             <p class="error">{status === 'lost' ? <>{errorText(client.error.value)} {r.code
               ? <button type="button" class="link" onClick={() => client.retry()}>{t().common.tryAgain}</button>
               : <>{text.needInvite} <a href="#/join?via=manual">{text.answerInvite}</a></>}</>
-              : text.reconnecting}</p>
+              : <Reconnecting trouble={client.trouble.value} />}</p>
+          ) : host && r.broker.kind !== 'local' && !connected.value ? (
+            <p class="error"><HostOffline /></p>
           ) : r.error ? <p class="error">{r.error()}</p>
             : client.rejected.value || stuck ? <p>{t().common.somethingWrong}</p>
             : locked ? <p class="error">{text.locked(Math.ceil(lockLeft / 1000))}</p>

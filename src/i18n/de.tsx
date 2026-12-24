@@ -115,10 +115,10 @@ export const de: Messages = {
     title: (code) => (code ? <>Raum {code}</> : 'Dein Raum'),
     returning: 'Zurück zu deinem Raum…',
     returningTo: (code) => <>Zurück zu Raum {code}…</>,
-    returningBody: 'Der Host ist gerade nicht erreichbar. Sobald er zurück ist, wirst du automatisch verbunden.',
+    returningBody: 'Du wirst so schnell wie möglich wieder verbunden.',
     joining: (code) => (code ? <>Du trittst Raum {code} bei…</> : 'Du trittst dem Match bei…'),
     joiningBody: 'Das kann bis zu einer halben Minute dauern.',
-    closedByHost: 'Der Host hat diesen Raum geschlossen', couldNotJoin: 'Beitritt nicht möglich', reconnecting: 'Verbindung wird wiederhergestellt…',
+    closedByHost: 'Der Host hat diesen Raum geschlossen', couldNotJoin: 'Beitritt nicht möglich',
     notReachable: (why) => `Andere können noch nicht beitreten. ${why} Neuer Versuch läuft…`,
     hosting: (code) => (code ? <>Du hostest Raum {code}.</> : 'Du hostest ein Match.'),
     stillIn: (code) => (code ? <>Du bist noch in Raum {code}.</> : 'Du bist noch in einem Match.'),
@@ -133,6 +133,17 @@ export const de: Messages = {
     mode: 'Modus', penalty: 'Falsche Ziffer kostet', points: (n) => (n ? count(n, 'Punkt', 'Punkte') : 'Nichts'),
     lockout: 'und sperrt dich für', nobodyYet: 'Außer dir ist noch niemand da. Du kannst schon starten, andere können später dazukommen.',
     start: 'Match starten', waiting: 'Warten auf den Host…', puzzle: (puzzle) => `Rätsel: ${puzzle}`,
+  },
+
+  connection: {
+    you: 'Du', server: 'Server', host: 'Host', others: 'Andere',
+    reconnecting: 'Verbindung unterbrochen. Sie wird wiederhergestellt…',
+    trouble: {
+      offline: 'Du bist offline. Verbindung wird wiederhergestellt…',
+      broker: 'Du bist online, aber der Server, über den sich die Geräte finden, antwortet nicht. Verbindung wird wiederhergestellt…',
+      host: 'Der Host antwortet nicht. Vielleicht ist er offline oder in einer anderen App. Verbindung wird wiederhergestellt…',
+    },
+    hostOffline: 'Du bist offline. Die anderen können dieses Gerät nicht erreichen.',
   },
 
   modes: {
@@ -158,7 +169,6 @@ export const de: Messages = {
     took: (name) => `${name === null ? 'Du hast' : `${name} hat`} ein Feld erobert.`,
     missed: (name) => `${name === null ? 'Du lagst' : `${name} lag`} daneben.`,
     locked: (seconds) => `Falsche Ziffer. Gesperrt für ${seconds} s.`,
-    reconnecting: 'Verbindung unterbrochen. Sie wird wiederhergestellt…',
     needInvite: 'Bitte um eine neue Einladung, um deinen Platz zurückzubekommen.', answerInvite: 'Einladung annehmen',
     seatKept: 'Wer die Verbindung verloren hat, bekommt seinen Platz zurück.',
     solvedTogether: (time) => `Gemeinsam gelöst in ${time}`, solvedIn: (time) => `Gelöst in ${time}.`,
@@ -188,9 +198,11 @@ export const de: Messages = {
 
   settings: {
     // Keeps the English word, so the setting can be found by someone who cannot read German.
-    display: 'Anzeige', language: 'Sprache (Language)', automatic: 'Automatisch',
+    display: 'Anzeige', language: 'Sprache (Language)',
     automaticLanguage: (name) => <>Automatisch ({name})</>,
-    appearance: 'Farbschema', light: 'Hell', dark: 'Dunkel',
+    appearance: 'Farbschema',
+    themes: { auto: 'Automatisch', light: 'Hell / Blau', dark: 'Dunkelgrün / Blau', 'black-blue': 'Schwarz / Blau', 'black-pink': 'Schwarz / Pink' },
+    linkedTheme: 'Dieses Farbschema stammt aus dem geöffneten Link und ist nicht gespeichert.', keepTheme: 'Behalten', ownTheme: 'Zurück zu meinem',
     playing: 'Spiel',
     showMistakes: 'Fehler sofort markieren', showMistakesHint: 'Wenn ausgeschaltet, werden nur doppelte Ziffern markiert.',
     tidyNotes: 'Notizen automatisch aufräumen', tidyNotesHint: 'Wenn du eine Ziffer einträgst, verschwindet sie aus den Notizen in derselben Zeile, Spalte und demselben Block.',
@@ -239,6 +251,7 @@ export const de: Messages = {
     gotInviteCode: 'Das ist ein Einladungscode. Füge den Antwortcode der anderen Person ein.',
     devicesUnreachable: 'Die Geräte konnten sich nicht erreichen. Verbinde beide mit demselben Netzwerk und versuch es noch einmal.',
     connectionLost: 'Die Verbindung zum Host ist abgebrochen.',
+    offline: 'Du bist offline. Prüfe die Internetverbindung dieses Geräts.',
     connectionFailed: 'Verbindung fehlgeschlagen.',
     cancelled: 'Abgebrochen',
     differentVersion: 'Der Host nutzt eine andere Version von Sudowars. Lade die Seite auf beiden Geräten neu.',

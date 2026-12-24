@@ -7,7 +7,7 @@ import { JOIN_TIMEOUT, Link, withTimeout, type Broker } from './link';
 type Strategy = 'nostr' | 'mqtt' | 'torrent';
 
 /** Loaded on demand: most players only ever use one of these. */
-const LOADERS: Record<Strategy, () => Promise<{ joinRoom: JoinRoom }>> = {
+const LOADERS: Record<Strategy, () => Promise<{ joinRoom: JoinRoom; getRelaySockets: () => Record<string, WebSocket | undefined> }>> = {
   nostr: () => import('@trystero-p2p/nostr'),
   mqtt: () => import('@trystero-p2p/mqtt'),
   torrent: () => import('@trystero-p2p/torrent'),
@@ -20,7 +20,7 @@ let leaving: Promise<unknown> = Promise.resolve();
 
 async function open(strategy: Strategy, cfg: BrokerConfig, room: string) {
   await leaving;
-  const { joinRoom } = await LOADERS[strategy]();
+  const { joinRoom, getRelaySockets } = await LOADERS[strategy]();
   const urls = cfg.relays[strategy].filter(Boolean);
   const r = joinRoom(
     {
@@ -37,7 +37,8 @@ async function open(strategy: Strategy, cfg: BrokerConfig, room: string) {
     left = true;
     leaving = Promise.allSettled([leaving, r.leave()]);
   };
-  return { r, action: r.makeAction<string>('msg'), leave };
+  const online = () => Object.values(getRelaySockets()).some((s) => s?.readyState === WebSocket.OPEN);
+  return { r, action: r.makeAction<string>('msg'), leave, online };
 }
 
 /** Everyone in a relay room connects to everyone; only links to the host carry game traffic. */
@@ -58,8 +59,8 @@ export const trysteroBroker = (strategy: Strategy, cfg: BrokerConfig): Broker =>
     });
     return { close: () => { [...links.values()].forEach((l) => l.close()); leave(); } };
   },
-  async join(room, signal) {
-    const { r, action, leave } = await open(strategy, cfg, room);
+  async join(room, signal, { reached } = {}) {
+    const { r, action, leave, online } = await open(strategy, cfg, room);
     if (signal.aborted) {
       leave();
       throw new AppError('cancelled');
@@ -80,6 +81,7 @@ export const trysteroBroker = (strategy: Strategy, cfg: BrokerConfig): Broker =>
       });
       r.onPeerLeave(({ peerId }) => peerId === host && link?.close());
     });
-    return withTimeout(found, JOIN_TIMEOUT, 'notOnRelays', leave, signal);
+    const watch = setInterval(() => { if (online()) { clearInterval(watch); reached?.(); } }, 500);
+    return withTimeout(found, JOIN_TIMEOUT, 'notOnRelays', leave, signal).finally(() => clearInterval(watch));
   },
 });

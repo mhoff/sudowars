@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { DEFAULT_BROKER, settings, updateBroker, updateSettings, type Settings } from '../game/settings';
 import { deviceLanguage, LANGUAGES, t, type Language } from '../i18n';
 import { InstallButton } from './Install';
+import { THEMES } from '../game/themes';
 import { route } from './router';
+import { chooseTheme, dropLinkedTheme, linkedTheme, theme } from './theme';
 import { Segmented, Toggle } from './common';
 
 /** Keeps invalid input in the field and saves only what is valid. */
@@ -49,7 +51,14 @@ export function SettingsPage() {
             { value: 'auto', label: <span>{text.automaticLanguage(<span lang={device}>{LANGUAGES[device].name}</span>)}</span> },
             ...languages.map((l) => ({ value: l, label: LANGUAGES[l].name, lang: l })),
           ]} />
-        <Segmented label={text.appearance} value={s.theme} options={[{ value: 'auto', label: text.automatic }, { value: 'light', label: text.light }, { value: 'dark', label: text.dark }]} onChange={(theme) => updateSettings({ theme })} />
+        <Segmented label={text.appearance} value={theme.value} options={THEMES.map((v) => ({ value: v, label: text.themes[v] }))} onChange={chooseTheme} />
+        {linkedTheme.value && linkedTheme.value !== s.theme && (
+          <div class="notice linked">
+            <p>{text.linkedTheme}</p>
+            <button type="button" class="link" onClick={() => chooseTheme(theme.value)}>{text.keepTheme}</button>
+            <button type="button" class="link" onClick={dropLinkedTheme}>{text.ownTheme}</button>
+          </div>
+        )}
       </section>
       <section>
         <h2>{text.playing}</h2>

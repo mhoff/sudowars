@@ -22,7 +22,8 @@ export const localBroker: Broker = {
     };
     return { close: () => { [...links.values()].forEach((l) => l.close()); ch.close(); } };
   },
-  join(room, signal) {
+  join(room, signal, { reached } = {}) {
+    reached?.(); // there is nothing in between
     const id = randomCode(12);
     const ch = new BroadcastChannel('sudowars.' + room);
     const post = (kind: Frame['kind'], data?: unknown) => ch.postMessage({ from: id, to: 'host', kind, data } satisfies Frame);

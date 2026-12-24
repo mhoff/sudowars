@@ -1,0 +1,42 @@
+name: Build & Deploy
+
+on:
+  push:
+    branches: ['main']
+
+permissions:
+  contents: read
+
+# A newer push replaces a waiting one, but never interrupts an upload.
+concurrency:
+  group: deploy
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # The deploy secrets are stored in this environment.
+    environment:
+      name: prod
+      url: https://sudowars.mhoff.net
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+      # Same action and secrets as mhoff/meshup.
+      - name: Deploy
+        uses: up9cloud/action-rsync@v1.4
+        env:
+          ARGS: -ar --delete
+          SOURCE: dist/
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          TARGET: ${{ secrets.DEPLOY_TARGET }}

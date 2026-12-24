@@ -1,0 +1,56 @@
+import { useMemo } from 'preact/hooks';
+import { buildLayout, type Layout } from '../engine/layout';
+import { makeRng } from '../engine/rng';
+import { makeSpec, shapeById, SHAPES, type Difficulty, type ShapeId } from '../engine/variants';
+import { capital, Segmented } from './common';
+import { Lines } from './Lines';
+import { Sym, SymbolStyle } from './Symbols';
+
+export interface Choice { shape: ShapeId; n: number; difficulty: Difficulty; christmas?: boolean }
+
+const thumbs = new Map<string, Layout>();
+export function thumbLayout(shape: ShapeId, n: number): Layout {
+  const key = shape + n;
+  if (!thumbs.has(key)) thumbs.set(key, buildLayout(makeSpec(shape, n, makeRng('thumb'))));
+  return thumbs.get(key)!;
+}
+
+/** Keeps size and difficulty valid when the shape changes. */
+export function normalise(c: Choice): Choice {
+  const sizes = shapeById(c.shape)!.sizes;
+  const size = sizes.find((s) => s.n === c.n) ?? sizes.find((s) => s.n === 9) ?? sizes[0];
+  return { christmas: !!c.christmas, shape: c.shape, n: size.n, difficulty: size.difficulties.includes(c.difficulty) ? c.difficulty : size.difficulties.at(-1)! };
+}
+
+export function describe(c: Choice): string {
+  const s = shapeById(c.shape);
+  return `${s?.name} ${s?.sizes.find((x) => x.n === c.n)?.label}, ${c.difficulty}${c.christmas ? ', Christmas' : ''}`;
+}
+
+export function PuzzlePicker({ value, onChange }: { value: Choice; onChange: (c: Choice) => void }) {
+  const shape = shapeById(value.shape)!;
+  const size = shape.sizes.find((s) => s.n === value.n)!;
+  const cards = useMemo(() => SHAPES.map((s) => ({ s, L: thumbLayout(s.id, s.sizes.some((x) => x.n === 9) ? 9 : s.sizes[0].n) })), []);
+  const set = (patch: Partial<Choice>) => onChange(normalise({ ...value, ...patch }));
+  return (
+    <div class="picker">
+      <fieldset class="shapes">
+        <legend>Shape</legend>
+        <div>
+          {cards.map(({ s, L }) => (
+            <label key={s.id} class={s.id === value.shape ? 'on' : ''}>
+              <input type="radio" name="shape" checked={s.id === value.shape} onChange={() => set({ shape: s.id })} />
+              <Lines L={L} thumb />
+              {s.name}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <p class="rule">{shape.rule}</p>
+      {shape.sizes.length > 1 && <Segmented label="Size" value={value.n} options={shape.sizes.map((s) => ({ value: s.n, label: s.label }))} onChange={(n) => set({ n })} />}
+      <Segmented label="Difficulty" value={value.difficulty} options={size.difficulties.map((d) => ({ value: d, label: capital(d) }))} onChange={(difficulty) => set({ difficulty })} />
+      <Segmented label="Symbols" value={value.christmas ? 'christmas' : 'digits'} options={[{ value: 'digits', label: 'Digits' }, { value: 'christmas', label: 'Christmas ornaments' }]} onChange={(s) => set({ christmas: s === 'christmas' })} />
+      {value.christmas && <SymbolStyle christmas><div class="orn-row">{Array.from({ length: value.n }, (_, i) => <Sym key={i} v={i + 1} />)}</div></SymbolStyle>}
+    </div>
+  );
+}

@@ -1,0 +1,100 @@
+# Sudowars
+
+Sudoku as a progressive web app: alone, together, or against each other. There is no game server; players connect directly over WebRTC.
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+`npm test` runs the tests and `npm run build` writes a static site to `dist/`. It uses relative paths, so any static host or subfolder works. Installing and offline use need HTTPS (or localhost).
+
+### On your phone
+
+```bash
+npm run lan
+```
+
+This builds the app and serves it to your local network; open the printed `Network` address on your phone. Invites created at `localhost` use that address too. Over plain HTTP you can play solo, PeerJS and No broker. Installing, offline use, keeping the screen on, and the Nostr, MQTT and BitTorrent connections need HTTPS.
+
+### Deployment
+
+Every push to `main` is tested, built and uploaded to [sudowars.mhoff.net](https://sudowars.mhoff.net) by [GitHub Actions](.github/workflows/deploy.yml). The repository needs an environment named `prod` with the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` and `DEPLOY_TARGET`.
+
+## Puzzles
+
+| Shape | Sizes |
+| --- | --- |
+| Classic | 4, 6, 8, 9, 10, 12, 16 |
+| Jigsaw (random irregular regions) | 5, 6, 7, 8, 9 |
+| Diagonal | 6, 9 |
+| Windoku | 9 |
+| Twin, Samurai (overlapping grids) | 9 |
+
+Every puzzle has exactly one solution. Difficulty is measured by the techniques needed, not by the number of clues:
+
+| Difficulty | Needs |
+| --- | --- |
+| Easy, Medium | Singles only; Medium has fewer clues |
+| Hard | Locked candidates, pairs or triples |
+| Expert | X-wing, skyscraper, kite or XY-wing |
+| Extreme | More than all of the above |
+
+The generator caps its attempts, so now and then a puzzle comes out one level easier than asked. Small boards offer only the levels they can reach.
+
+## Christmas style
+
+Each puzzle can show ornaments instead of digits: choose **Symbols** when starting one. In a room the host chooses, and everyone sees the same.
+
+## Match modes
+
+- **Together**: one shared board with shared notes and visible cursors.
+- **Race**: same puzzle, private boards. The first full, correct board wins.
+- **Conquest**: a correct digit claims the cell and reveals it to everyone. Wrong digits can cost points and lock you out for a few seconds. Most points wins.
+
+Any player can pause a match. The clock stops and the board is hidden for everyone until someone resumes it. Leaving the match in any way offers to pause as well.
+
+The host's device orders all moves, so a contested cell goes to exactly one player. Players who switch apps, reload or lose their connection are reconnected to their seat. After closing the tab, **Return** on the start page leads back.
+
+The host's match is saved on their device, so it survives a reload or a closed tab too; the others wait and reconnect once the host is back. A room can be returned to for 12 hours, or until the host closes it. With **No broker**, returning guests need a new invite from the button at the top of the match.
+
+Competitors do not receive the solution, but the host's device holds it and any puzzle can be fed to a solver. Play with people you trust.
+
+## Connections
+
+Choose under **With others**; server addresses are under **Settings**. Invite links carry both, so guests need no setup.
+
+| Type | What it uses | Configurable |
+| --- | --- | --- |
+| PeerJS | PeerJS server | Server address |
+| Nostr, MQTT, BitTorrent | Public relays, brokers or trackers | Address list |
+| No broker | Codes swapped by QR or chat | – |
+| This browser | Two windows on one device | – |
+
+Brokers only introduce the devices; moves then travel directly between them. STUN and TURN servers are configurable. Without a TURN server, some strict mobile or company networks cannot connect.
+
+`npm run broker` starts your own PeerJS server at `http://localhost:9000/sudowars`. When the app is served over HTTPS, brokers must use `https://` or `wss://` too.
+
+### Bluetooth
+
+Browsers cannot connect to each other over Bluetooth: Web Bluetooth lets a page talk to a peripheral but never act as one. What works today is Bluetooth tethering (or a phone hotspot) plus **No broker**, with no internet needed. A native wrapper could add real Bluetooth by implementing the `Broker` interface in `src/net/link.ts`.
+
+## Code
+
+- `src/engine`: board shapes, solver, technique grading, generator (runs in a worker)
+- `src/game`: board state, undo, storage, settings
+- `src/net`: connection types behind one `Link` interface
+- `src/match`: protocol, authoritative host, client
+- `src/ui`: Preact interface
+
+To add a shape, describe it in `src/engine/variants.ts`. Solver, generator, hints and drawing work from the list of houses and need no changes.
+
+## Use of AI
+
+This app was fully generated using AI, including its code, tests, graphics and documentation.
+
+## License
+
+[MIT](LICENSE). The licenses of all bundled packages are collected at build time and shown in the app under **Settings → Third-party licenses**.

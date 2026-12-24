@@ -14,6 +14,8 @@ import { loopback, type HostEndpoint, type Link } from '../net/link';
 
 /** The room this window is in. Only one at a time. */
 export interface Room {
+  /** Matches the key of the room's record. */
+  key: string;
   client: MatchClient;
   host: MatchHost | null;
   /** Empty when players pair without a broker. */
@@ -48,6 +50,7 @@ const MAX_AGE = 12 * 3600_000;
 let record: RoomRecord | null = null;
 
 function remember(next: RoomRecord): void {
+  movedRoom.value = null;
   record = { ...next, at: Date.now() };
   save('room', record, sessionStorage);
   save('room', record);
@@ -58,6 +61,8 @@ function forget(key: string): void {
   for (const area of [sessionStorage, localStorage])
     if (load<RoomRecord | null>('room', null, area)?.key === key) remove('room', area);
   remove('own.' + key);
+  if (movedRoom.value?.key === key) movedRoom.value = null;
+  windows?.postMessage({ left: key });
 }
 
 const usable = (r: RoomRecord | null) => (r?.key && r.broker?.kind && Date.now() - r.at < MAX_AGE ? r : null);
@@ -68,9 +73,34 @@ let answered: ((key: string) => void) | null = null;
 if (windows) windows.onmessage = ({ data }) => {
   if (data.ask && record?.key === data.ask) windows.postMessage({ here: data.ask });
   if (data.here) answered?.(data.here);
-  // A frozen window that wakes up after its room moved elsewhere has to let go of it.
-  if (data.taken && record?.key === data.taken && room.value) close(room.value, true);
+  if (data.taken) letGo(data.taken);
+  // Left for good over there, so there is nothing to continue here.
+  if (data.left && movedRoom.value?.key === data.left) movedRoom.value = null;
 };
+
+/**
+ * The room this window was in until another one took it over. It must not go back on its own:
+ * the two would take the room from each other forever.
+ */
+export const movedRoom = signal<RoomRecord | null>(null);
+
+function letGo(key: string): void {
+  const own = record ?? load<RoomRecord | null>('room', null, sessionStorage);
+  if (own?.key !== key) return;
+  record = null;
+  remove('room', sessionStorage);
+  if (!room.value) return;
+  movedRoom.value = own;
+  close(room.value, true);
+}
+
+/** Takes the room back at the player's request, as the other window left it. */
+export function bringBack(): void {
+  const own = movedRoom.value;
+  if (!own) return;
+  const latest = load<RoomRecord | null>('room', null);
+  resumeRoom(latest?.key === own.key ? latest : own);
+}
 
 function openElsewhere(key: string): Promise<boolean> {
   if (!windows) return Promise.resolve(false);
@@ -93,6 +123,7 @@ export async function lastRoom(): Promise<RoomRecord | null> {
 export function resumeRoom(r: RoomRecord): boolean {
   if (room.value) return true;
   if (!r.host && !r.code) { forget(r.key); return false; } // manual pairing needs a new invite
+  movedRoom.value = null;
   windows?.postMessage({ taken: r.key });
   save('key', r.key, sessionStorage);
   if (r.host) void startHost(r.broker, r.code, r.host.token, r.key, r.host.save);
@@ -120,7 +151,7 @@ async function startHost(broker: BrokerConfig, code: string, token: string, key:
   const config = { ...DEFAULT_CONFIG, ...load<Partial<MatchConfig>>('match', {}) };
   const host = new MatchHost(config, (req, signal) => generateAsync(req, undefined, signal), saved);
   const listen = async () =>
-    code ? (await openBroker(broker)).host(code, token, (l) => host.addLink(l), (error) => patch(host, { error: () => errorText(error) })) : null;
+    code ? (await openBroker(broker)).host(code, token, (l) => host.addLink(l), (error) => patch(host, { error: error ? () => t().room.notReachable(errorText(error)) : null })) : null;
 
   let endpoint: HostEndpoint | null = null;
   if (!saved) {
@@ -132,7 +163,7 @@ async function startHost(broker: BrokerConfig, code: string, token: string, key:
     host.addLink(a);
     return b;
   }, { key, name: name(), canReconnect: true });
-  room.value = { client, host, code, broker, endpoint, error: null };
+  room.value = { key, client, host, code, broker, endpoint, error: null };
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const store = () => {
@@ -144,7 +175,7 @@ async function startHost(broker: BrokerConfig, code: string, token: string, key:
   store();
 
   // A returning host can play on at once while the way back in for the others is reopened.
-  for (let wait = 1000; saved && code && room.value?.host === host; wait = Math.min(wait * 2, 15_000)) {
+  for (let wait = 1000; saved && code && room.value?.host === host; wait = Math.min(wait * 2, 60_000)) {
     try {
       endpoint = await listen();
       if (room.value?.host === host) patch(host, { endpoint, error: null });
@@ -164,7 +195,7 @@ export async function hostRoom(broker: BrokerConfig): Promise<void> {
 
 function startGuest(broker: BrokerConfig, code: string, key: string, returning: boolean): void {
   const client = new MatchClient(async (signal, opts) => (await openBroker(broker)).join(code, signal, opts), { key, name: name(), canReconnect: true, returning, isOnline: broker.kind === 'local' ? undefined : isOnline });
-  room.value = { client, host: null, code, broker, endpoint: null, error: null };
+  room.value = { key, client, host: null, code, broker, endpoint: null, error: null };
   // Only a room that let us in is worth coming back to.
   client.status.subscribe((s) => {
     if (s === 'open') remember({ key, code, broker, at: 0 });
@@ -183,13 +214,14 @@ export async function joinRoom(broker: BrokerConfig, code: string): Promise<void
 
 export function joinLink(broker: BrokerConfig, link: Link): void {
   if (room.value) close(room.value);
-  const client = new MatchClient(async () => link, { key: playerKey(), name: name(), canReconnect: false });
-  room.value = { client, host: null, code: '', broker, endpoint: null, error: null };
+  const key = playerKey();
+  const client = new MatchClient(async () => link, { key, name: name(), canReconnect: false });
+  room.value = { key, client, host: null, code: '', broker, endpoint: null, error: null };
 }
 
 function close(r: Room, moved = false): void {
   if (room.value === r) room.value = null;
-  r.client.dispose();
+  r.client.dispose(moved);
   r.host?.dispose(moved);
   // Let the goodbyes out before the connections go.
   setTimeout(() => r.endpoint?.close(), 300);
@@ -198,8 +230,10 @@ function close(r: Room, moved = false): void {
 /** Leaves for good: nothing is kept to return to. */
 export function leaveRoom(): void {
   const r = room.value;
+  // After a reload there is no record in memory until the host lets us back in, but there is a stored one.
+  const key = r?.key ?? record?.key;
   if (r) close(r);
-  if (record) forget(record.key);
+  if (key) forget(key);
 }
 
 export function dismissRoom(r: RoomRecord): void { forget(r.key); }

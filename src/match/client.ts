@@ -9,7 +9,7 @@ import { PING_EVERY, PROTOCOL, SILENCE_LIMIT, type MatchState, type ToClient, ty
 
 /** What stands between a player and the room: their own connection, the broker, or the host. */
 export type Trouble = 'offline' | 'broker' | 'host';
-const BROKER_ERRORS: string[] = ['brokerLost', 'brokerUnreachable', 'brokerSilent'] satisfies ErrorCode[];
+const BROKER_ERRORS: string[] = ['brokerLost', 'brokerUnreachable', 'brokerSilent', 'brokerBusy'] satisfies ErrorCode[];
 /** Most hosts answer right away, so blame them only after a moment. */
 const HOST_GRACE = 2000;
 
@@ -17,6 +17,10 @@ export type ConnStatus = 'connecting' | 'open' | 'retrying' | 'lost' | 'refused'
 
 const EMPTY = B.newBoard([]);
 const RETRY_DELAYS = [300, 1000, 2000, 4000, 8000];
+/** A server that refuses connections is overloaded or has had enough of us, so leave it alone for longer each time. */
+const BROKER_DELAYS = [2000, 5000, 15_000, 30_000, 60_000];
+/** Long enough without a word from the broker to say so. */
+const BROKER_GRACE = 5000;
 /** How long the host gets to answer when this device wakes up. */
 const PROBE_TIME = 4000;
 
@@ -27,6 +31,8 @@ export class MatchClient {
   readonly error = signal('');
   /** Why reconnecting takes a while. Empty until that is known. */
   readonly trouble = signal<Trouble | ''>('');
+  /** Local time of the next attempt while waiting for it, otherwise 0. */
+  readonly nextTry = signal(0);
   readonly slot = signal(0);
   readonly state = signal<MatchState | null>(null);
   readonly layout = signal<Layout | null>(null);
@@ -87,20 +93,36 @@ export class MatchClient {
     this.skipWait?.();
     const mine = (this.attempt = { abort: new AbortController(), since: Date.now(), persistent });
     const stale = () => this.disposed || this.attempt !== mine;
+    let refusals = 0;
     while (!stale()) {
       if (persistent && this.tries > 0) {
+        const [delays, n] = refusals ? [BROKER_DELAYS, refusals] : [RETRY_DELAYS, this.tries];
+        const delay = delays[Math.min(n, delays.length) - 1];
+        this.nextTry.value = Date.now() + delay;
         await new Promise<void>((done) => {
-          const t = setTimeout(done, RETRY_DELAYS[Math.min(this.tries, RETRY_DELAYS.length) - 1]);
+          const t = setTimeout(done, delay);
           this.skipWait = () => { clearTimeout(t); done(); };
         });
-        this.skipWait = null;
         if (stale()) return;
+        this.skipWait = null;
+        this.nextTry.value = 0;
       }
       this.tries++;
+      let over = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        const since = (mine.since = Date.now());
-        const reached = () => void setTimeout(() => { if (!stale() && mine.since === since) this.trouble.value = 'host'; }, HOST_GRACE);
-        const link = await this.connect(mine.abort.signal, { returning: persistent, reached });
+        mine.since = Date.now();
+        const reached = () => {
+          clearTimeout(timer);
+          if (over || stale()) return;
+          refusals = 0;
+          if (this.trouble.value !== 'host') this.trouble.value = '';
+          timer = setTimeout(() => { if (!over && !stale()) this.trouble.value = 'host'; }, HOST_GRACE);
+        };
+        timer = setTimeout(() => void this.isOnline().then((online) => {
+          if (!over && !stale() && !this.trouble.value) this.trouble.value = online ? 'broker' : 'offline';
+        }), BROKER_GRACE);
+        const link = await this.connect(mine.abort.signal, { returning: persistent, reached }).finally(() => { over = true; clearTimeout(timer); });
         if (stale()) return link.close();
         this.attempt = null;
         this.link = link;
@@ -112,11 +134,11 @@ export class MatchClient {
       } catch (e) {
         if (stale()) return;
         const error = messageOf(e) || ('connectionFailed' satisfies ErrorCode);
-        mine.since = 0; // so that a late timer does not blame the host
         if (BROKER_ERRORS.includes(error)) {
           const online = await this.isOnline();
           if (stale()) return;
           this.trouble.value = online ? 'broker' : 'offline';
+          refusals++;
         }
         this.error.value = this.trouble.value === 'offline' ? ('offline' satisfies ErrorCode) : error;
         if (!persistent) {
@@ -164,6 +186,9 @@ export class MatchClient {
     setTimeout(() => { if (this.link === link && this.unanswered) link.close(); }, PROBE_TIME);
   }
 
+  /** Does not wait for the next attempt to be due. */
+  tryNow(): void { this.skipWait?.(); }
+
   retry(): void {
     if (this.status.value !== 'lost' || !this.opts.canReconnect) return;
     this.status.value = 'connecting';
@@ -171,12 +196,13 @@ export class MatchClient {
     void this.open(false);
   }
 
-  dispose(): void {
+  /** `moved` says no goodbye, because the player carries on in another window. */
+  dispose(moved = false): void {
     this.disposed = true;
     this.attempt?.abort.abort();
     this.skipWait?.();
     clearInterval(this.pinger);
-    this.send({ t: 'bye' });
+    if (!moved) this.send({ t: 'bye' });
     const link = this.link;
     // Give the goodbye a moment to leave the send buffer.
     setTimeout(() => link?.close(), 100);
@@ -187,6 +213,8 @@ export class MatchClient {
   // ---- Incoming -----------------------------------------------------------
 
   private receive(m: ToClient): void {
+    // A welcome that crosses with the goodbye must not bring the room back.
+    if (this.disposed) return;
     this.heard = Date.now();
     this.unanswered = false;
     if (!m || typeof m !== 'object') return;
@@ -202,6 +230,7 @@ export class MatchClient {
         this.slot.value = m.slot;
         this.status.value = 'open';
         this.tries = 0;
+        this.nextTry.value = 0;
         this.trouble.value = '';
         this.error.value = '';
         break;

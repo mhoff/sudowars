@@ -112,7 +112,7 @@ export function Match({ r, st }: { r: Room; st: MatchState }) {
             <p class="error">{status === 'lost' ? <>{errorText(client.error.value)} {r.code
               ? <button type="button" class="link" onClick={() => client.retry()}>{t().common.tryAgain}</button>
               : <>{text.needInvite} <a href="#/join?via=manual">{text.answerInvite}</a></>}</>
-              : <Reconnecting trouble={client.trouble.value} />}</p>
+              : <Reconnecting client={client} />}</p>
           ) : host && r.broker.kind !== 'local' && !connected.value ? (
             <p class="error"><HostOffline /></p>
           ) : r.error ? <p class="error">{r.error()}</p>
@@ -154,7 +154,7 @@ function Scores({ st, me, owners, open, total }: { st: MatchState; me: number; o
       <ul>
         {st.players.map((p) => (
           <li key={p.slot} class={p.online ? '' : 'off'} style={slotColor(p.slot)}>
-            <i class="swatch" /><span>{p.slot === me ? t().match.you : playerName(p)}{!p.online && ` ${t().match.offline}`}</span>
+            <i class="swatch" /><span>{p.slot === me ? t().match.you : playerName(p)}{!p.online && ` ${p.left ? t().match.left : t().match.offline}`}</span>
             <strong>{mode === 'claim' ? p.score : mode === 'race' ? percent(pct(p.filled)) : held(p.slot)}</strong>
           </li>
         ))}

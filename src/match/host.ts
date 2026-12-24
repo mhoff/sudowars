@@ -241,6 +241,7 @@ export class MatchHost {
     }
     seat.heard = Date.now();
     seat.player.online = true;
+    seat.player.left = false;
     link.send({ t: 'welcome', slot: seat.player.slot } satisfies ToClient);
     link.send({ t: 'sync', state: this.snapshot() } satisfies ToClient);
     this.broadcastPlayers();
@@ -250,13 +251,16 @@ export class MatchHost {
     seat.link = null;
     seat.player.online = false;
     // Keep the seat during a match so the player can come back to their score.
-    if (this.phase === 'lobby') this.seats = this.seats.filter((s) => s !== seat);
+    if (this.phase === 'lobby' || (this.phase === 'generating' && seat.player.left)) this.seats = this.seats.filter((s) => s !== seat);
     this.broadcastPlayers();
   }
 
   private handle(seat: Seat, msg: ToHost): void {
     if (msg.t === 'ping') return seat.link?.send({ t: 'pong' } satisfies ToClient);
-    if (msg.t === 'bye') return seat.link?.close();
+    if (msg.t === 'bye') {
+      seat.player.left = true;
+      return seat.link?.close();
+    }
     if (msg.t === 'pause') return this.pause(seat.player.slot);
     if (msg.t === 'resume') return this.resume(seat.player.slot);
     const { puzzle, layout } = this;

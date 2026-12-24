@@ -134,6 +134,7 @@ export const en = {
     notReachable: (why: string) => `Others cannot join yet. ${why} Trying again…`,
     hosting: (code: Node): Node => (code ? <>You are hosting room {code}.</> : 'You are hosting a match.'),
     stillIn: (code: Node): Node => (code ? <>You are still in room {code}.</> : 'You are still in a match.'),
+    moved: 'This room is open in another window', movedBody: 'You can only be in it from one window or app at a time. The match goes on there.', continueHere: 'Continue here',
     return: 'Return', close: 'Close room', leave: 'Leave room', you: 'you',
     player: (slot: number) => `Player ${slot}`,
     onlyThisDevice: 'Invite links from here only open on this device. To invite others, start the server with “npm run lan”.',
@@ -151,10 +152,12 @@ export const en = {
     you: 'You', server: 'Server', host: 'Host', others: 'Others',
     reconnecting: 'Connection lost. Reconnecting…',
     trouble: {
-      offline: 'You are offline. Reconnecting…',
-      broker: 'You are online, but the server that helps the devices find each other is not answering. Reconnecting…',
-      host: 'The host is not answering. They may be offline or in another app. Reconnecting…',
+      offline: 'You are offline.',
+      broker: 'You are online, but the server that helps the devices find each other is not accepting the connection. It may be overloaded.',
+      host: 'The host is not answering. They may be offline or in another app.',
     },
+    retrying: 'Reconnecting…', next: (seconds: number) => `Next attempt in ${seconds} s.`, tryNow: 'Try now',
+    otherType: 'If this lasts, a new room with another connection type will help: the host can choose one under “Connect through”.',
     hostOffline: 'You are offline. The others cannot reach this device.',
   },
 
@@ -175,7 +178,7 @@ export const en = {
 
   /** Where a player is named, null stands for the reader. */
   match: {
-    you: 'You', someone: 'Someone', offline: '(offline)',
+    you: 'You', someone: 'Someone', offline: '(offline)', left: '(left)',
     pauseAll: 'Pause for everyone', resumeAll: 'Resume for everyone', invite: 'Invite players',
     pausedBy: (name: string | null) => `${name ?? 'You'} paused the match.`,
     resumedBy: (name: string | null) => `${name ?? 'You'} resumed the match`,
@@ -253,6 +256,7 @@ export const en = {
     brokerLost: 'Lost the connection to the broker.',
     brokerUnreachable: 'The broker could not be reached.',
     brokerSilent: 'The broker did not answer.',
+    brokerBusy: 'Too many connection attempts in a short time. Wait a few minutes.',
     hostSilent: 'The host did not answer. A firewall may be blocking the connection.',
     noWebRtc: 'This browser does not support peer-to-peer connections.',
     notOnRelays: 'No game found with that code through these relays.',

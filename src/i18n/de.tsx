@@ -122,6 +122,7 @@ export const de: Messages = {
     notReachable: (why) => `Andere können noch nicht beitreten. ${why} Neuer Versuch läuft…`,
     hosting: (code) => (code ? <>Du hostest Raum {code}.</> : 'Du hostest ein Match.'),
     stillIn: (code) => (code ? <>Du bist noch in Raum {code}.</> : 'Du bist noch in einem Match.'),
+    moved: 'Dieser Raum ist in einem anderen Fenster geöffnet', movedBody: 'Du kannst immer nur in einem Fenster oder einer App gleichzeitig darin sein. Das Match läuft dort weiter.', continueHere: 'Hier weiterspielen',
     return: 'Zurückkehren', close: 'Raum schließen', leave: 'Raum verlassen', you: 'du',
     player: (slot) => `Spieler ${slot}`,
     onlyThisDevice: 'Einladungslinks von hier öffnen sich nur auf diesem Gerät. Um andere einzuladen, starte den Server mit „npm run lan“.',
@@ -139,10 +140,12 @@ export const de: Messages = {
     you: 'Du', server: 'Server', host: 'Host', others: 'Andere',
     reconnecting: 'Verbindung unterbrochen. Sie wird wiederhergestellt…',
     trouble: {
-      offline: 'Du bist offline. Verbindung wird wiederhergestellt…',
-      broker: 'Du bist online, aber der Server, über den sich die Geräte finden, antwortet nicht. Verbindung wird wiederhergestellt…',
-      host: 'Der Host antwortet nicht. Vielleicht ist er offline oder in einer anderen App. Verbindung wird wiederhergestellt…',
+      offline: 'Du bist offline.',
+      broker: 'Du bist online, aber der Server, über den sich die Geräte finden, nimmt die Verbindung nicht an. Vielleicht ist er überlastet.',
+      host: 'Der Host antwortet nicht. Vielleicht ist er offline oder in einer anderen App.',
     },
+    retrying: 'Verbindung wird wiederhergestellt…', next: (seconds) => `Nächster Versuch in ${seconds} s.`, tryNow: 'Jetzt versuchen',
+    otherType: 'Falls das anhält, hilft ein neuer Raum mit einer anderen Verbindungsart. Der Host wählt sie unter „Verbinden über“ aus.',
     hostOffline: 'Du bist offline. Die anderen können dieses Gerät nicht erreichen.',
   },
 
@@ -162,7 +165,7 @@ export const de: Messages = {
   },
 
   match: {
-    you: 'Du', someone: 'Jemand', offline: '(offline)',
+    you: 'Du', someone: 'Jemand', offline: '(offline)', left: '(ausgestiegen)',
     pauseAll: 'Für alle pausieren', resumeAll: 'Für alle fortsetzen', invite: 'Andere einladen',
     pausedBy: (name) => `${name === null ? 'Du hast' : `${name} hat`} das Match pausiert.`,
     resumedBy: (name) => `${name === null ? 'Du hast' : `${name} hat`} das Match fortgesetzt`,
@@ -240,6 +243,7 @@ export const de: Messages = {
     brokerLost: 'Die Verbindung zum Vermittlungsserver ist abgebrochen.',
     brokerUnreachable: 'Der Vermittlungsserver ist nicht erreichbar.',
     brokerSilent: 'Der Vermittlungsserver hat nicht geantwortet.',
+    brokerBusy: 'Zu viele Verbindungsversuche in kurzer Zeit. Warte ein paar Minuten.',
     hostSilent: 'Der Host hat nicht geantwortet. Vielleicht blockiert eine Firewall die Verbindung.',
     noWebRtc: 'Dieser Browser unterstützt keine Peer-to-Peer-Verbindungen.',
     notOnRelays: 'Über diese Relays wurde kein Spiel mit diesem Code gefunden.',

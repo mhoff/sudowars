@@ -1,14 +1,18 @@
 import { Peer, type DataConnection, type PeerOptions } from 'peerjs';
 import type { BrokerConfig } from '../game/settings';
-import type { ErrorCode } from '../errors';
+import { AppError, type ErrorCode } from '../errors';
 import { iceServers } from './ice';
+import { mayConnect } from './pace';
 import { JOIN_TIMEOUT, Link, withTimeout, type Broker } from './link';
 
 const PREFIX = 'sudowars-';
 /** Calls overlap, so that slow connections get time to open while newer ones are tried. */
 const CALL_AGAIN = 2500;
 const MAX_CALLS = 5;
-const BROKER_TIMEOUT = 10_000;
+/** Browsers hold back connections to a server that refused them before, so hanging up early makes it worse. */
+const BROKER_TIMEOUT = 20_000;
+/** Pauses before a host signs in again after losing the server. */
+const SIGN_IN_AGAIN = [2000, 5000, 15_000, 30_000, 60_000];
 const NO_ANSWER = 'brokerSilent' satisfies ErrorCode;
 
 function options(cfg: BrokerConfig): PeerOptions {
@@ -39,6 +43,13 @@ function wrap(conn: DataConnection): Link {
   return link;
 }
 
+/** Every connection to the server starts here or in `reconnect`, so that none goes uncounted. */
+function newPeer(cfg: BrokerConfig, id?: string, token?: string): Peer {
+  if (!mayConnect(serverOf(cfg))) throw new AppError('brokerBusy');
+  return id ? new Peer(id, { ...options(cfg), token }) : new Peer(options(cfg));
+}
+const serverOf = (cfg: BrokerConfig) => cfg.peerServer || 'peerjs';
+
 const opened = (peer: Peer) =>
   new Promise<void>((resolve, reject) => {
     peer.once('open', () => resolve());
@@ -48,7 +59,7 @@ const opened = (peer: Peer) =>
 export const peerjsBroker = (cfg: BrokerConfig): Broker => ({
   async host(room, token, onLink, onError) {
     const register = async (ms: number) => {
-      const p = new Peer(PREFIX + room, { ...options(cfg), token });
+      const p = newPeer(cfg, PREFIX + room, token);
       await withTimeout(opened(p), ms, NO_ANSWER, () => p.destroy());
       return p;
     };
@@ -60,22 +71,39 @@ export const peerjsBroker = (cfg: BrokerConfig): Broker => ({
     });
     let closed = false;
     // Players already connected do not need the broker, but new and returning ones do.
-    const reconnect = () => { if (!closed && !peer.destroyed && peer.disconnected) peer.reconnect(); };
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const reconnect = () => {
+      clearTimeout(timer);
+      if (closed || peer.destroyed || !peer.disconnected) return;
+      if (mayConnect(serverOf(cfg))) peer.reconnect();
+      else later();
+    };
+    const later = () => {
+      clearTimeout(timer);
+      timer = setTimeout(reconnect, SIGN_IN_AGAIN[Math.min(failures++, SIGN_IN_AGAIN.length - 1)]);
+      // Once is a hiccup. After that, the host should know that nobody can find the room.
+      if (failures > 1) onError('brokerUnreachable' satisfies ErrorCode);
+    };
+    peer.on('open', () => { failures = 0; onError(''); });
     peer.on('connection', (conn) => conn.once('open', () => onLink(wrap(conn))));
-    peer.on('disconnected', () => setTimeout(reconnect, 2000));
+    peer.on('disconnected', () => { if (!closed) later(); });
     peer.on('error', (e) => { if (!TRANSIENT.has(e.type)) onError(explain(e)); });
     return {
-      close: () => { closed = true; peer.destroy(); },
+      close: () => { closed = true; clearTimeout(timer); peer.destroy(); },
       wake: () => {
         if (peer.disconnected) return reconnect();
         // The socket may look open although the network dropped it during sleep.
         if (!peer.destroyed) peer.disconnect();
-        setTimeout(reconnect, 500);
+        clearTimeout(timer);
+        timer = setTimeout(reconnect, 500);
+        failures = 0;
       },
     };
   },
   join(room, signal, { returning = false, reached } = {}) {
-    const peer = new Peer(options(cfg));
+    let peer: Peer;
+    try { peer = newPeer(cfg); } catch (e) { return Promise.reject(e); }
     const connect = async () => {
       await withTimeout(opened(peer), BROKER_TIMEOUT, NO_ANSWER);
       reached?.();

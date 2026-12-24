@@ -29,6 +29,8 @@ export interface Player {
   /** Empty if the player did not give one. Each device then shows its own word for it. */
   name: string;
   online: boolean;
+  /** Went for good, rather than losing the connection. */
+  left?: boolean;
   score: number;
   misses: number;
   /** Race: cells filled so far. */

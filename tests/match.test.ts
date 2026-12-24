@@ -302,6 +302,21 @@ describe('connections', () => {
     expect(c.trouble.value).toBe(trouble);
   });
 
+  it('leaves a server alone that keeps refusing, but tries at once when asked', async () => {
+    const { b } = await begin('coop');
+    let attempts = 0;
+    (b as any).connect = () => { attempts++; return Promise.reject(new Error('brokerUnreachable')); };
+    b.links[0].close();
+    await tick(10 * 60_000);
+    expect(attempts).toBeGreaterThan(8);
+    expect(attempts).toBeLessThan(16);
+    expect(b.nextTry.value).toBeGreaterThan(Date.now());
+    const before = attempts;
+    b.tryNow();
+    await tick(1);
+    expect(attempts).toBe(before + 1);
+  });
+
   it('forgets the trouble once reconnected', async () => {
     const { b } = await begin('coop');
     const original = (b as any).connect;
@@ -366,5 +381,61 @@ describe('connections', () => {
     await tick();
     expect(all[7].status.value).toBe('open');
     expect(all[8].status.value).toBe('refused');
+  });
+});
+
+describe('leaving', () => {
+  const others = (c: MatchClient) => c.state.value!.players.map((p) => ({ name: p.name, online: p.online, left: !!p.left }));
+
+  it('shows who went for good, and still keeps their seat', async () => {
+    const { a, b, empty, right } = await begin('claim');
+    b.setValue(empty[0], right(empty[0]), true);
+    await tick();
+    b.links[0].close();
+    await tick(1000);
+    expect(others(a)[1]).toEqual({ name: 'Bo', online: true, left: false });
+    b.dispose();
+    await tick(200);
+    expect(others(a)[1]).toEqual({ name: 'Bo', online: false, left: true });
+    const again = player('Bo');
+    await tick();
+    expect(others(a)[1]).toEqual({ name: 'Bo', online: true, left: false });
+    expect(again.state.value!.players[1].score).toBe(1);
+  });
+
+  it('says no goodbye when moving to another window', async () => {
+    const { a, b } = await begin('coop');
+    b.dispose(true);
+    await tick(200);
+    expect(others(a)[1]).toEqual({ name: 'Bo', online: false, left: false });
+  });
+
+  it('frees the seat of a player who leaves while the puzzle is being created', async () => {
+    let done = (_: Puzzle) => {};
+    host = new MatchHost(base, () => new Promise((r) => (done = r)));
+    cleanup.push(() => host.dispose());
+    const a = player('Ada');
+    const b = player('Bo');
+    await tick();
+    const started = host.start();
+    await tick();
+    b.dispose();
+    await tick(200);
+    done(generatePuzzle({ shape: 'classic', n: 4, difficulty: 'easy', seed: 'x' }));
+    await started;
+    await tick(3000);
+    expect(others(a)).toEqual([{ name: 'Ada', online: true, left: false }]);
+  });
+
+  it('is not undone by a welcome that was already on its way', async () => {
+    host = new MatchHost(base, async (req) => generatePuzzle(req));
+    cleanup.push(() => host.dispose());
+    const [mine, theirs] = loopback();
+    const c = new MatchClient(async () => mine, { key: 'k'.repeat(10), name: 'Bo', canReconnect: true });
+    await tick();
+    c.dispose();
+    theirs.send({ t: 'welcome', slot: 1 });
+    await tick();
+    expect(c.status.value).toBe('connecting');
   });
 });

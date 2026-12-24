@@ -72,7 +72,7 @@ export interface JoinOptions {
  * (say, a native Bluetooth bridge), implement this and register it in brokers.ts.
  */
 export interface Broker {
-  /** `token` proves ownership of the room code when the host comes back to it. `onError` gets an error code or a library's message. */
+  /** `token` proves ownership of the room code when the host comes back to it. `onError` gets an error code or a library's message, and an empty one when all is well again. */
   host(room: string, token: string, onLink: (link: Link) => void, onError: (error: string) => void): Promise<HostEndpoint>;
   join(room: string, signal: AbortSignal, opts?: JoinOptions): Promise<Link>;
 }

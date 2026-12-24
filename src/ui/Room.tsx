@@ -16,7 +16,7 @@ import { describe, normalise, PuzzlePicker } from './Picker';
 import { Qr, ScanButton } from './Qr';
 import { SymbolStyle } from './Symbols';
 import { go } from './router';
-import { lastRoom, leaveRoom, resumeRoom, room, saveConfig, type Room } from './session';
+import { bringBack, lastRoom, leaveRoom, movedRoom, resumeRoom, room, saveConfig, type Room } from './session';
 
 export const playerName = (p: Player) => p.name || t().room.player(p.slot);
 export const slotColor = (slot: number) => ({ '--own': `var(--p${slot})` });
@@ -38,12 +38,20 @@ function useWakeLock() {
 
 export function RoomPage() {
   const r = room.value;
+  const moved = movedRoom.value;
   useEffect(() => {
-    if (r) return;
+    if (r || moved) return;
     let live = true;
     void lastRoom().then((last) => { if (live && !room.value && !(last && resumeRoom(last))) go('multi', true); });
     return () => { live = false; };
-  }, [r]);
+  }, [r, moved]);
+  if (!r && moved) return (
+    <main class="page narrow">
+      <BackTitle label={t().common.back} onBack={() => go('multi')}>{t().room.moved}</BackTitle>
+      <p>{t().room.movedBody}</p>
+      <button type="button" class="btn primary" onClick={bringBack}>{t().room.continueHere}</button>
+    </main>
+  );
   return r ? <InRoom key={r.client} r={r} /> : <main class="page narrow"><p class="muted">{t().room.returning}</p></main>;
 }
 
@@ -74,7 +82,8 @@ function InRoom({ r }: { r: Room }) {
   );
   if (!st && status === 'retrying') return (
     <main class="page narrow"><BackTitle label={t().common.back} onBack={back}>{text.returningTo(code)}</BackTitle>
-      <p class="muted" role="status">{client.trouble.value ? <Reconnecting trouble={client.trouble.value} /> : text.returningBody}</p></main>
+      <p class="muted" role="status">{client.trouble.value ? <Reconnecting client={client} /> : text.returningBody}</p>
+      {client.trouble.value === 'broker' && <p class="muted">{t().connection.otherType}</p>}</main>
   );
   if (!st) return (
     <main class="page narrow"><h2>{text.joining(code)}</h2>
@@ -86,7 +95,7 @@ function InRoom({ r }: { r: Room }) {
     <main class="page lobby">
       <section>
         <BackTitle label={t().common.back} onBack={back}>{text.title(code)}</BackTitle>
-        {status !== 'open' && <p class="notice">{status === 'lost' ? errorText(client.error.value) : <Reconnecting trouble={client.trouble.value} />}</p>}
+        {status !== 'open' && <p class="notice">{status === 'lost' ? errorText(client.error.value) : <Reconnecting client={client} />}</p>}
         {host && r.broker.kind !== 'local' && !connected.value && <p class="notice" role="status"><HostOffline /></p>}
         {r.error && <p class="error" role="alert">{r.error()}</p>}
         <Players players={st.players} you={client.slot.value} />

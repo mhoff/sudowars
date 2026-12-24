@@ -1,5 +1,6 @@
 import { t } from '../i18n';
-import type { Trouble } from '../match/client';
+import type { MatchClient, Trouble } from '../match/client';
+import { useTick } from './common';
 
 type State = 'fine' | 'broken' | 'unknown';
 
@@ -41,8 +42,21 @@ export function Triangle({ trouble, hosting = false }: { trouble: Trouble | ''; 
 }
 
 /** Shown to a guest while the way back to the room is being looked for. */
-export const Reconnecting = ({ trouble }: { trouble: Trouble | '' }) => (
-  <><Triangle trouble={trouble} />{trouble ? t().connection.trouble[trouble] : t().connection.reconnecting}</>
-);
+export function Reconnecting({ client }: { client: MatchClient }) {
+  const text = t().connection;
+  const trouble = client.trouble.value;
+  const wait = Math.ceil((client.nextTry.value - Date.now()) / 1000);
+  useTick(500, client.nextTry.value > 0);
+  return (
+    <>
+      <Triangle trouble={trouble} />
+      {trouble ? text.trouble[trouble] : text.reconnecting}{' '}
+      {wait > 2
+        // The countdown would keep a screen reader talking.
+        ? <><span aria-hidden="true">{text.next(wait)}</span> <button type="button" class="link" onClick={() => client.tryNow()}>{text.tryNow}</button></>
+        : trouble && text.retrying}
+    </>
+  );
+}
 
 export const HostOffline = () => <><Triangle trouble="offline" hosting />{t().connection.hostOffline}</>;

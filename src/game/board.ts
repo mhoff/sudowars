@@ -1,6 +1,10 @@
 import type { Layout } from '../engine/layout';
 import { bit, fullMask } from '../engine/solver';
 
+/** What becomes of a note once its digit is placed in the same row, column or other area. */
+export const OUTDATED = ['remove', 'strike', 'keep'] as const;
+export type Outdated = (typeof OUTDATED)[number];
+
 type CellChange = [cell: number, value: number, note: number];
 
 /** One player's view of a board. Treated as immutable: every operation returns a new object. */
@@ -83,6 +87,18 @@ export function redo(b: BoardState): BoardState {
   if (!last) return b;
   const { values, notes, inverse } = swap(b, last);
   return { ...b, values, notes, redo: b.redo.slice(0, -1), undo: [...b.undo, inverse] };
+}
+
+/** Notes whose digit is already placed in the same row, column or other area, as a bitmask per cell. */
+export function outdatedNotes(L: Layout, values: number[], notes: number[]): Map<number, number> {
+  const out = new Map<number, number>();
+  notes.forEach((note, c) => {
+    if (!note || values[c]) return;
+    let mask = 0;
+    for (const p of L.peers[c]) if (values[p]) mask |= note & bit(values[p]);
+    if (mask) out.set(c, mask);
+  });
+  return out;
 }
 
 /** Cells that repeat a digit within a house. */

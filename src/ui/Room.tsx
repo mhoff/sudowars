@@ -4,6 +4,7 @@ import { MODES, type MatchConfig, type MatchState, type Player } from '../match/
 import { findInviteBase, inviteBase, inviteLink, offerLink } from '../net/brokers';
 import { connected } from '../net/online';
 import { createInvite, type Invite } from '../net/manual';
+import { OUTDATED } from '../game/board';
 import { symbolsOf } from '../engine/variants';
 import type { BrokerConfig } from '../game/settings';
 import { messageOf } from '../errors';
@@ -186,6 +187,8 @@ function Setup({ host, st }: { host: MatchHost; st: MatchState }) {
         </div>
       )}
       {c.mode === 'coop' && <Toggle label={t().settings.showMistakes} checked={c.showMistakes} onChange={(showMistakes) => set({ showMistakes })} />}
+      <Segmented label={t().settings.outdated} hint={t().settings.outdatedHint} value={c.outdated} options={OUTDATED.map((v) => ({ value: v, label: t().settings.outdatedOptions[v] }))} onChange={(outdated) => set({ outdated })} />
+      <Toggle label={text.fillNotes} hint={text.fillNotesHint} checked={c.fillNotes} onChange={(fillNotes) => set({ fillNotes })} />
       <PuzzlePicker value={c} onChange={(p) => set(normalise(p))} />
       {st.players.length < 2 && <p class="muted">{text.nobodyYet}</p>}
     </>
@@ -214,7 +217,7 @@ function Waiting({ st }: { st: MatchState }) {
   const m = t().modes[st.config.mode];
   return (
     <div class="card">
-      <h3>{m.name}</h3><p>{m.about}</p><p>{rulesOf(st.config)}</p><p>{t().room.puzzle(describe(st.config))}</p>
+      <h3>{m.name}</h3><p>{m.about}</p><p>{rulesOf(st.config)}</p><p>{t().rules.helpers(st.config.outdated, st.config.fillNotes)}</p><p>{t().room.puzzle(describe(st.config))}</p>
       <p class="muted">{st.phase === 'generating' ? t().puzzle.creating : t().room.waiting}</p>
     </div>
   );

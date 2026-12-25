@@ -177,8 +177,12 @@ label:has(> input[type='radio']:focus-visible) { outline: 3px solid var(--accent
 .cell.same { background: color-mix(in oklab, var(--accent) 26%, var(--paper)); }
 /* A tip: the cells it rests on, and the notes it rules out. */
 .cell.clue { box-shadow: inset 0 0 0 max(2px, calc(var(--cell) * .07)) var(--accent); }
-.notes .gone { position: relative; color: var(--bad); font-weight: 700; }
-.notes .gone::after { content: ''; position: absolute; inset: 50% -12% auto; height: max(1.5px, .12em); background: currentColor; rotate: -35deg; }
+.notes .gone, .notes .out { position: relative; }
+.notes .gone { color: var(--bad); font-weight: 700; }
+/* The whole mark fades, ornaments and pictures too. */
+.notes .out { opacity: .65; }
+.notes .gone::after, .notes .out::after { content: ''; position: absolute; inset: 50% -12% auto; height: max(1.5px, .12em); background: currentColor; rotate: -35deg; }
+.notes .out::after { height: 1px; }
 /* In a match colours mean ownership, so highlights turn neutral. */
 .versus .cell.same { background: color-mix(in oklab, var(--ink) 18%, var(--paper)); }
 .versus .cell.owned.same { background: color-mix(in oklab, var(--own) 50%, var(--paper)); color: var(--ink); }

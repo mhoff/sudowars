@@ -251,14 +251,14 @@ export class MatchClient {
         break;
       case 'set': {
         if (!this.inBoard(m.cell)) break;
-        this.patch(B.valueChanges(this.layout.value!, this.board.value, m.cell, m.value, true));
+        this.patch(B.valueChanges(this.layout.value!, this.board.value, m.cell, m.value, this.tidy));
         this.own(m.cell, m.value ? m.by : 0);
         break;
       }
       case 'claim': {
         if (!this.inBoard(m.cell)) break;
         this.settle(m.cell);
-        this.patch(B.valueChanges(this.layout.value!, this.board.value, m.cell, m.value, true));
+        this.patch(B.valueChanges(this.layout.value!, this.board.value, m.cell, m.value, this.tidy));
         this.own(m.cell, m.by);
         this.forget(m.cell);
         this.flash.value = { kind: 'claim', cell: m.cell, value: m.value, by: m.by, id: ++this.flashId };
@@ -348,10 +348,13 @@ export class MatchClient {
   private get mode() { return this.state.value?.config.mode; }
   private get live() { return this.state.value?.phase === 'playing' && this.status.value === 'open'; }
 
-  setValue(cell: number, value: number, tidy: boolean): void {
+  /** The room decides, so that everybody gets the same help. */
+  private get tidy() { return this.state.value?.config.outdated === 'remove'; }
+
+  setValue(cell: number, value: number): void {
     const b = this.board.value;
     if (!this.live || b.givens[cell]) return;
-    if (this.mode === 'race') return this.race(B.setValue(this.layout.value!, b, cell, value, tidy));
+    if (this.mode === 'race') return this.race(B.setValue(this.layout.value!, b, cell, value, this.tidy));
     if (this.mode === 'claim') {
       if (!value) return this.setNote(cell, 0);
       if (b.values[cell] || this.pending.value[cell] || Date.now() < this.lockedUntil.value) return;
@@ -388,7 +391,7 @@ export class MatchClient {
   clearNotes(): void { this.rewriteNotes(B.clearNotes); }
 
   private rewriteNotes(change: (b: B.BoardState) => B.BoardState): void {
-    if (!this.live) return;
+    if (!this.live || !this.state.value!.config.fillNotes) return;
     const { notes } = this.board.value;
     const next = change(this.board.value);
     if (this.mode === 'race') return this.race(next);

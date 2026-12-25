@@ -1,5 +1,6 @@
 import { effect, signal } from '@preact/signals';
 import type { Language } from '../i18n';
+import type { Outdated } from './board';
 import { load, save } from './storage';
 import type { Theme } from './themes';
 
@@ -24,7 +25,8 @@ export interface Settings {
   theme: Theme;
   /** Mark wrong entries as soon as they are made. */
   showMistakes: boolean;
-  tidyNotes: boolean;
+  /** Solo only: rooms have their own. */
+  outdated: Outdated;
   /** Pick a digit first, then tap the cells it goes in. */
   digitFirst: boolean;
   /** Solo only: rooms always keep the screen on. */
@@ -41,12 +43,13 @@ export const DEFAULT_BROKER: BrokerConfig = {
 };
 
 const DEFAULTS: Settings = {
-  name: '', language: 'auto', theme: 'auto', showMistakes: true, tidyNotes: true, digitFirst: false, keepAwake: false, broker: DEFAULT_BROKER,
+  name: '', language: 'auto', theme: 'auto', showMistakes: true, outdated: 'remove', digitFirst: false, keepAwake: false, broker: DEFAULT_BROKER,
 };
 
-const stored = load<Partial<Settings>>('settings', {});
+const { tidyNotes, ...stored } = load<Partial<Settings> & { tidyNotes?: boolean }>('settings', {});
 export const settings = signal<Settings>({
-  ...DEFAULTS, ...stored, broker: { ...DEFAULT_BROKER, ...stored.broker },
+  // Used to be a switch between removing and keeping.
+  ...DEFAULTS, ...(tidyNotes === false ? { outdated: 'keep' } : {}), ...stored, broker: { ...DEFAULT_BROKER, ...stored.broker },
 });
 
 export const updateSettings = (patch: Partial<Settings>) => (settings.value = { ...settings.value, ...patch });

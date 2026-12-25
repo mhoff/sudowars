@@ -1,5 +1,6 @@
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { OUTDATED } from '../game/board';
 import { DEFAULT_BROKER, settings, updateBroker, updateSettings, type Settings } from '../game/settings';
 import { deviceLanguage, LANGUAGES, t, type Language } from '../i18n';
 import { InstallButton } from './Install';
@@ -63,8 +64,9 @@ export function SettingsPage() {
       <section>
         <h2>{text.playing}</h2>
         <Toggle label={text.showMistakes} hint={text.showMistakesHint} checked={s.showMistakes} onChange={(showMistakes) => updateSettings({ showMistakes })} />
-        <Toggle label={text.tidyNotes} hint={text.tidyNotesHint} checked={s.tidyNotes} onChange={(tidyNotes) => updateSettings({ tidyNotes })} />
+        <Segmented label={text.outdated} hint={text.outdatedHint} value={s.outdated} options={OUTDATED.map((v) => ({ value: v, label: text.outdatedOptions[v] }))} onChange={(outdated) => updateSettings({ outdated })} />
         <Toggle label={text.digitFirst} hint={text.digitFirstHint} checked={s.digitFirst} onChange={(digitFirst) => updateSettings({ digitFirst })} />
+        <p><small>{text.roomsDecide}</small></p>
       </section>
       <details class="servers" ref={servers} open={wanted}>
         <summary><h2>{text.servers}</h2></summary>

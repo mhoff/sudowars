@@ -92,11 +92,13 @@ function SoloGame({ initial }: { initial: SavedGame }) {
     setHint(null);
   };
 
-  const { showMistakes, tidyNotes, keepAwake } = settings.value;
+  const { showMistakes, outdated, keepAwake } = settings.value;
+  /** The board that the last tip was counted for. */
+  const tipFor = useRef<B.BoardState | null>(null);
   const actions = {
     value: (c: number, v: number) => {
       const wrong = v !== 0 && v !== puzzle.solution[c];
-      update(B.setValue(L, board, c, v, tidyNotes), wrong ? { mistakes: game.mistakes + 1 } : {});
+      update(B.setValue(L, board, c, v, outdated === 'remove'), wrong ? { mistakes: game.mistakes + 1 } : {});
     },
     note: (c: number, v: number) => update(B.setNote(board, c, board.notes[c] ^ bit(v))),
     undo: () => update(B.undo(board)),
@@ -105,15 +107,18 @@ function SoloGame({ initial }: { initial: SavedGame }) {
       const wrong = board.values.findIndex((v, i) => v && v !== puzzle.solution[i]);
       const h: Hint | null = wrong >= 0
         ? { cell: wrong, value: 0, digits: [], area: [], clue: [], remove: [], notes: [], fills: false, show: [], reason: { kind: 'wrong' } }
-        : findHint(L, board.values, puzzle.solution, board.notes);
+        : findHint(L, board.values, puzzle.solution, board.notes, { ignoreOutdated: outdated === 'strike' });
       if (!h) return;
       input.select(h.cell);
       setHint(h);
-      if (hint) return; // the same tip again, for a player who has scrolled or tapped elsewhere
+      // The same tip again, for a player who has scrolled, tapped elsewhere or put it away.
+      if (tipFor.current === board) return;
+      tipFor.current = board;
       const g = { ...current.current, hints: game.hints + 1 };
       current.current = g;
       setGame(g);
     },
+    cleared: () => setHint(null),
   };
   // The icon alone does not explain itself, so say what a tap has done.
   const [awakeNote, setAwakeNote] = useState(false);
@@ -137,6 +142,7 @@ function SoloGame({ initial }: { initial: SavedGame }) {
     for (const [c, mask] of hint.show) notes[c] = mask;
     return notes;
   }, [board.notes, hint]);
+  const old = useMemo(() => outdated === 'strike' ? B.outdatedNotes(L, board.values, shown) : undefined, [L, board.values, shown, outdated]);
   const strike = useMemo(() => hint ? new Map(hint.remove) : undefined, [hint]);
   const stuck = !game.finished && B.isFull(board.values);
 
@@ -151,7 +157,7 @@ function SoloGame({ initial }: { initial: SavedGame }) {
       </div>
       <div class="stage">
         <Board L={L} givens={board.givens} values={paused ? board.values.map(() => 0) : board.values} notes={paused ? board.values.map(() => 0) : shown}
-          selected={input.selected} digit={paused ? 0 : input.digit} bad={paused ? new Set() : bad} onTap={input.tap} area={hint?.area} clue={paused ? undefined : hint?.clue} strike={paused ? undefined : strike} />
+          selected={input.selected} digit={paused ? 0 : input.digit} bad={paused ? new Set() : bad} onTap={input.tap} area={hint?.area} clue={paused ? undefined : hint?.clue} strike={paused ? undefined : strike} outdated={paused ? undefined : old} />
         {paused && <Overlay><h2>{t().common.paused}</h2><button type="button" class="btn primary big" onClick={() => setRunning(true)}>{t().common.resume}</button></Overlay>}
       </div>
       <aside class="side">

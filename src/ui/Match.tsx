@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { conflicts } from '../game/board';
-import { settings } from '../game/settings';
+import { conflicts, outdatedNotes } from '../game/board';
 import { errorText, list, percent, t } from '../i18n';
 import type { MatchState } from '../match/protocol';
 import { connected } from '../net/online';
@@ -31,12 +30,13 @@ export function Match({ r, st }: { r: Room; st: MatchState }) {
   const clock = st.phase === 'playing' ? Date.now() - client.startedAt.value : st.clock;
 
   const input = useBoardInput(L, board, {
-    value: (c, v) => client.setValue(c, v, settings.value.tidyNotes),
+    value: (c, v) => client.setValue(c, v),
     note: (c, v) => client.toggleNote(c, v),
     undo: () => client.undo(),
     redo: () => client.redo(),
   }, live);
-  const tap = (cell: number) => { input.tap(cell); client.setCursor(cell); };
+  useEffect(() => client.setCursor(input.selected), [input.selected]);
+  const old = useMemo(() => st.config.outdated === 'strike' ? outdatedNotes(L, board.values, board.notes) : undefined, [L, board.values, board.notes, st.config.outdated]);
 
   const bad = useMemo(() => {
     const s = conflicts(L, board.values);
@@ -91,7 +91,7 @@ export function Match({ r, st }: { r: Room; st: MatchState }) {
       <Scores st={st} me={me} owners={client.owners.value} open={st.puzzle!.givens.filter((g) => !g).length} total={L.size} />
       <div class="stage">
         <Board L={L} givens={hidden ? blank() : board.givens} values={hidden ? blank() : board.values} notes={hidden ? blank() : board.notes}
-          selected={input.selected} digit={hidden ? 0 : input.digit} bad={hidden ? NONE : bad} onTap={tap} owners={hidden ? undefined : client.owners.value} watchers={hidden ? undefined : watchers} pending={client.pending.value} flash={flash} />
+          selected={input.selected} digit={hidden ? 0 : input.digit} bad={hidden ? NONE : bad} onTap={input.tap} outdated={hidden ? undefined : old} owners={hidden ? undefined : client.owners.value} watchers={hidden ? undefined : watchers} pending={client.pending.value} flash={flash} />
         {st.phase === 'countdown' && (
           <Overlay>
             {st.pausedBy > 0 && <p>{text.resumedBy(who(st.pausedBy))}</p>}
@@ -122,7 +122,7 @@ export function Match({ r, st }: { r: Room; st: MatchState }) {
         </div>
         {st.phase === 'done' ? <Result r={r} st={st} who={who} /> : (
             <Pad L={L} input={input} disabled={!live || (locked && !input.noteMode)} canUndo={client.canUndo.value} canRedo={client.canRedo.value}
-              onUndo={() => client.undo()} onRedo={() => client.redo()} onFill={() => client.fillNotes()} onClear={() => client.clearNotes()} hasNotes={board.notes.some(Boolean)} />
+              onUndo={() => client.undo()} onRedo={() => client.redo()} onFill={st.config.fillNotes ? () => client.fillNotes() : undefined} onClear={st.config.fillNotes ? () => client.clearNotes() : undefined} hasNotes={board.notes.some(Boolean)} />
         )}
       </aside>
     </main>

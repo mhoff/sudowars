@@ -7,7 +7,7 @@ import { errorText, t } from '../i18n';
 import { load, remove, save } from '../game/storage';
 import { MatchClient } from '../match/client';
 import { MatchHost, type HostSave } from '../match/host';
-import type { MatchConfig } from '../match/protocol';
+import { HELPERS, type MatchConfig } from '../match/protocol';
 import { isOnline } from '../net/online';
 import { openBroker } from '../net/brokers';
 import { loopback, type HostEndpoint, type Link } from '../net/link';
@@ -140,7 +140,7 @@ function playerKey(): string {
 }
 
 const DEFAULT_CONFIG: MatchConfig = {
-  mode: 'claim', shape: 'classic', n: 9, difficulty: 'medium', penalty: 1, lockout: 3, showMistakes: true,
+  mode: 'claim', shape: 'classic', n: 9, difficulty: 'medium', penalty: 1, lockout: 3, showMistakes: true, ...HELPERS,
 };
 export const saveConfig = (c: MatchConfig) => save('match', c);
 

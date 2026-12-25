@@ -142,6 +142,7 @@ export const de: Messages = {
     step1: '1. Lass die andere Person den QR-Code scannen oder schick ihr den Link.', step2: '2. Gib den Antwortcode ein, den sie bekommt.',
     replyCode: 'Antwortcode', connect: 'Verbinden', connecting: 'Verbindung wird aufgebaut…',
     mode: 'Modus', penalty: 'Falsche Ziffer kostet', points: (n) => (n ? count(n, 'Punkt', 'Punkte') : 'Nichts'),
+    fillNotes: 'Füllen und Leeren', fillNotesHint: 'Knöpfe, die alle Notizen auf einmal eintragen oder löschen.',
     lockout: 'und sperrt dich für', nobodyYet: 'Außer dir ist noch niemand da. Du kannst schon starten, andere können später dazukommen.',
     start: 'Match starten', waiting: 'Warten auf den Host…', puzzle: (puzzle) => `Rätsel: ${puzzle}`,
   },
@@ -166,6 +167,9 @@ export const de: Messages = {
   },
 
   rules: {
+    helpers: (outdated, fill) => `${{
+      remove: 'Eingetragene Ziffern verschwinden aus den Notizen ringsum.', strike: 'Eingetragene Ziffern werden in den Notizen ringsum durchgestrichen.', keep: 'Notizen ändern sich nicht, wenn eine Ziffer eingetragen wird.',
+    }[outdated]} ${fill ? 'Alle Notizen lassen sich auf einmal eintragen oder löschen.' : 'Notizen lassen sich nicht alle auf einmal eintragen oder löschen.'}`,
     coop: (marked) => (marked ? 'Fehler werden sofort markiert.' : 'Fehler werden nicht markiert.'),
     race: 'Ein ausgefülltes Gitter mit Fehlern zählt nicht. Du erfährst nur, dass etwas nicht stimmt, aber nicht, wo.',
     claim: (points, seconds) => {
@@ -218,7 +222,9 @@ export const de: Messages = {
     linkedTheme: 'Dieses Farbschema stammt aus dem geöffneten Link und ist nicht gespeichert.', keepTheme: 'Behalten', ownTheme: 'Zurück zu meinem',
     playing: 'Spiel',
     showMistakes: 'Fehler sofort markieren', showMistakesHint: 'Wenn ausgeschaltet, werden nur doppelte Ziffern markiert.',
-    tidyNotes: 'Notizen automatisch aufräumen', tidyNotesHint: 'Wenn du eine Ziffer einträgst, verschwindet sie aus den Notizen in derselben Zeile, Spalte und demselben Block.',
+    outdated: 'Notizen, deren Ziffer eingetragen wurde', outdatedHint: 'Gilt für Notizen in derselben Zeile, Spalte oder einem anderen gemeinsamen Bereich.',
+    outdatedOptions: { remove: 'Entfernen', strike: 'Durchstreichen', keep: 'Stehen lassen' },
+    roomsDecide: 'Im Mehrspielermodus legt der Host die Hilfen für Notizen und Fehler fest. Sie gelten für alle im Raum.',
     digitFirst: 'Erst Ziffer, dann Felder wählen', digitFirstHint: 'Wähle eine Ziffer und tippe dann auf alle Felder, in die sie gehört.',
     servers: 'Server',
     serversBody: (link) => <>Gilt für die Verbindungsart, die du unter {link('Multiplayer')} auswählst. Für leere Felder werden öffentliche Server genutzt. Einladungslinks enthalten deine Adressen.</>,

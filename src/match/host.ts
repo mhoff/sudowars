@@ -7,7 +7,7 @@ import { isCorrect, valueChanges } from '../game/board';
 import { AppError, type ErrorCode } from '../errors';
 import type { Link } from '../net/link';
 import {
-  COUNTDOWN, MAX_PLAYERS, PROTOCOL, SILENCE_LIMIT,
+  COUNTDOWN, HELPERS, MAX_PLAYERS, PROTOCOL, SILENCE_LIMIT,
   type MatchConfig, type MatchState, type Phase, type Player, type ToClient, type ToHost,
 } from './protocol';
 
@@ -90,7 +90,7 @@ export class MatchHost {
   }
 
   private restore(s: HostSave): void {
-    this.config = s.config;
+    this.config = { ...HELPERS, ...s.config };
     if (!s.puzzle || !['countdown', 'playing', 'paused', 'done'].includes(s.phase)) return;
     this.puzzle = s.puzzle;
     this.layout = buildLayout(s.puzzle.spec);
@@ -291,7 +291,7 @@ export class MatchHost {
 
   private place(seat: Seat, cell: number, value: number): void {
     const { layout, puzzle } = this;
-    const changes = valueChanges(layout!, { values: this.values, notes: this.notes }, cell, value, true);
+    const changes = valueChanges(layout!, { values: this.values, notes: this.notes }, cell, value, this.config.outdated === 'remove');
     for (const [c, v, n] of changes) (this.values[c] = v), (this.notes[c] = n);
     this.owners[cell] = value ? seat.player.slot : 0;
     this.broadcast({ t: 'set', cell, value, by: seat.player.slot });

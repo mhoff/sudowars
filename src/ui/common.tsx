@@ -51,7 +51,7 @@ export const Icon = ({ name }: { name: keyof typeof PATHS }) => (
 );
 
 export function Segmented<T extends string | number>(p: {
-  label: string; value: T; options: { value: T; label: ComponentChildren; lang?: string }[]; onChange: (v: T) => void;
+  label: string; hint?: string; value: T; options: { value: T; label: ComponentChildren; lang?: string }[]; onChange: (v: T) => void;
 }) {
   return (
     <fieldset class="segmented">
@@ -64,6 +64,7 @@ export function Segmented<T extends string | number>(p: {
           </label>
         ))}
       </div>
+      {p.hint && <small>{p.hint}</small>}
     </fieldset>
   );
 }

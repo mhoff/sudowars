@@ -9,6 +9,8 @@ export interface Actions {
   undo(): void;
   redo(): void;
   hint?(): void;
+  /** The player wants nothing highlighted any more. */
+  cleared?(): void;
 }
 
 /** Selection, note mode and keyboard handling shared by solo and match screens. */
@@ -16,9 +18,12 @@ export function useBoardInput(L: Layout | null, board: BoardState, actions: Acti
   const [selected, select] = useState(-1);
   const [noteMode, setNoteMode] = useState(false);
   const [held, hold] = useState(0);
+  /** Every tapped cell is erased until this is switched off. */
+  const [erasing, setErasing] = useState(false);
   const digitFirst = settings.value.digitFirst;
 
-  useEffect(() => { select(-1); hold(0); }, [L]);
+  const clear = () => { select(-1); hold(0); setErasing(false); actions.cleared?.(); };
+  useEffect(clear, [L]);
   useEffect(() => { if (!digitFirst) hold(0); }, [digitFirst]);
 
   const enter = (cell: number, v: number, asNote: boolean) => {
@@ -26,9 +31,24 @@ export function useBoardInput(L: Layout | null, board: BoardState, actions: Acti
     if (asNote) { if (!board.values[cell]) actions.note(cell, v); }
     else actions.value(cell, board.values[cell] === v ? 0 : v);
   };
-  const erase = () => { if (enabled && selected >= 0 && !board.givens[selected]) actions.value(selected, 0); };
-  const press = (v: number) => (digitFirst ? hold(held === v ? 0 : v) : enter(selected, v, noteMode));
+  const eraseCell = (cell: number) => { if (enabled && cell >= 0 && !board.givens[cell]) actions.value(cell, 0); };
+  /** Erases the selected cell. Without one, switches to erasing by tapping cells. */
+  const erase = () => {
+    if (!erasing && selected >= 0) return eraseCell(selected);
+    hold(0);
+    setErasing(!erasing);
+  };
+  const press = (v: number) => {
+    setErasing(false);
+    if (digitFirst) hold(held === v ? 0 : v);
+    else enter(selected, v, noteMode);
+  };
+  /** -1 is a tap next to the board. */
   const tap = (cell: number) => {
+    if (cell < 0) return clear();
+    if (erasing) return eraseCell(cell);
+    // With a digit in hand, a second tap takes the digit back out.
+    if (cell === selected && !(digitFirst && held)) return clear();
     select(cell);
     if (digitFirst && held) enter(cell, held, noteMode);
   };
@@ -48,6 +68,7 @@ export function useBoardInput(L: Layout | null, board: BoardState, actions: Acti
       : /^[1-9]$/.test(key) ? Number(key)
       : /^[a-g]$/.test(key) ? key.charCodeAt(0) - 87 : 0;
     if (arrow) {
+      setErasing(false);
       if (selected < 0) select(0);
       else {
         let r = L.row[selected];
@@ -61,10 +82,10 @@ export function useBoardInput(L: Layout | null, board: BoardState, actions: Acti
         }
       }
     } else if (digit && digit <= L.n) enter(selected, digit, noteMode !== e.shiftKey);
-    else if (key === 'backspace' || key === 'delete' || key === '0') erase();
+    else if (key === 'backspace' || key === 'delete' || key === '0') eraseCell(selected);
     else if (key === 'n' || (key === ' ' && !(e.target as Element).closest?.('.pad, header'))) setNoteMode(!noteMode);
     else if (key === 'h') actions.hint?.();
-    else if (key === 'escape') { select(-1); hold(0); }
+    else if (key === 'escape') clear();
     else return;
     e.preventDefault();
   };
@@ -76,6 +97,6 @@ export function useBoardInput(L: Layout | null, board: BoardState, actions: Acti
     return () => removeEventListener('keydown', fn);
   }, []);
 
-  return { selected, select, noteMode, setNoteMode, held, press, tap, erase, digit: held || (selected >= 0 ? board.values[selected] : 0) };
+  return { selected, select, noteMode, setNoteMode, held, erasing, press, tap, erase, digit: held || (selected >= 0 ? board.values[selected] : 0) };
 }
 export type BoardInput = ReturnType<typeof useBoardInput>;

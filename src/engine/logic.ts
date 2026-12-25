@@ -194,8 +194,9 @@ const EXPLAINED: ((L: Layout, g: Grid, seen: Seen) => boolean)[] = [
  * Next step for a board without wrong digits: a digit to fill in or, if none follows yet, candidates to
  * remove. Notes count as knowledge only if the player keeps them for nearly every cell. A few scattered
  * notes usually mark favourites, and what is missing from them has not been ruled out.
+ * `ignoreOutdated` is for boards that cross out outdated notes anyway.
  */
-export function findHint(L: Layout, values: ArrayLike<number>, solution: ArrayLike<number>, notes: ArrayLike<number> = []): Hint | null {
+export function findHint(L: Layout, values: ArrayLike<number>, solution: ArrayLike<number>, notes: ArrayLike<number> = [], opts: { ignoreOutdated?: boolean } = {}): Hint | null {
   const g = gridFrom(L, values);
   const empty: number[] = [];
   for (let i = 0; i < L.size; i++) {
@@ -231,7 +232,7 @@ export function findHint(L: Layout, values: ArrayLike<number>, solution: ArrayLi
     const next = single(true);
     if (next) return next;
     const stale = empty.filter((c) => notes[c] & ~rules[c]);
-    if (stale.length) return make({
+    if (stale.length && !opts.ignoreOutdated) return make({
       reason: { kind: 'placed' }, remove: stale.map((c) => [c, notes[c] & ~rules[c]]), notes: stale.map((c) => [c, notes[c] & rules[c]]),
     });
   }
@@ -254,8 +255,8 @@ export function findHint(L: Layout, values: ArrayLike<number>, solution: ArrayLi
     return make({
       digits: digitsOf(p.digits), reason, area: support, clue: p.cells, fills: !full,
       remove: changed.map((c) => [c, before[c] & ~g.cand[c]]),
-      notes: (full ? changed : empty).map((c) => [c, g.cand[c]]),
-      show: [...involved].map((c) => [c, before[c]]),
+      notes: (full ? changed : empty).map((c) => [c, full && notes[c] ? notes[c] & ~(before[c] & ~g.cand[c]) : g.cand[c]]),
+      show: [...involved].map((c) => [c, full && notes[c] ? notes[c] : before[c]]),
     });
   }
 

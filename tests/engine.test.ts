@@ -143,6 +143,10 @@ describe('hints', () => {
     expect(findHint(classic, values, solution, lacking)).toMatchObject({ cell: 80, value: 0, reason: { kind: 'missing' }, notes: [[80, notes[80]]] });
     const stale = notes.with(6, notes[6] | bit(values[3]));
     expect(findHint(classic, values, solution, stale)).toMatchObject({ reason: { kind: 'placed' }, remove: [[6, bit(values[3])]], notes: [[6, notes[6]]] });
+    // Where they are crossed out anyway, they are no news, but a removal must not take them along.
+    const next = findHint(classic, values, solution, stale, { ignoreOutdated: true })!;
+    expect(next.reason.kind).toBe('locked');
+    for (const [c, mask] of next.notes) expect(mask).toBe(stale[c] & ~next.remove.find(([x]) => x === c)![1]);
     const one = notes.with(80, bit(solution[80]));
     expect(findHint(classic, values, solution, one)).toMatchObject({ cell: 80, value: solution[80], reason: { kind: 'cell', noted: true } });
   });

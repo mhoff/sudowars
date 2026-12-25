@@ -8,12 +8,14 @@ vi.stubGlobal('localStorage', mem());
 vi.stubGlobal('sessionStorage', mem());
 
 import { generatePuzzle, type Puzzle } from '../src/engine/generator';
+import { bit } from '../src/engine/solver';
+import { OUTDATED, outdatedNotes } from '../src/game/board';
 import { MatchClient } from '../src/match/client';
 import { MatchHost } from '../src/match/host';
-import type { MatchConfig, Mode } from '../src/match/protocol';
+import { HELPERS, type MatchConfig, type Mode } from '../src/match/protocol';
 import { loopback, type Link } from '../src/net/link';
 
-const base: MatchConfig = { mode: 'coop', shape: 'classic', n: 4, difficulty: 'easy', penalty: 1, lockout: 3, showMistakes: true };
+const base: MatchConfig = { mode: 'coop', shape: 'classic', n: 4, difficulty: 'easy', penalty: 1, lockout: 3, showMistakes: true, ...HELPERS };
 let host: MatchHost;
 let puzzle: Puzzle;
 let cleanup: (() => void)[] = [];
@@ -32,8 +34,8 @@ function player(name: string) {
   return Object.assign(c, { links });
 }
 
-async function begin(mode: Mode) {
-  host = new MatchHost({ ...base, mode }, async (req) => (puzzle = generatePuzzle(req)));
+async function begin(mode: Mode, extra: Partial<MatchConfig> = {}) {
+  host = new MatchHost({ ...base, mode, ...extra }, async (req) => (puzzle = generatePuzzle(req)));
   cleanup.push(() => host.dispose());
   const a = player('Ada');
   const b = player('Bo');
@@ -52,8 +54,8 @@ describe('conquest', () => {
   it('gives a contested cell to exactly one player and reveals it to the other', async () => {
     const { a, b, empty, right } = await begin('claim');
     expect(b.state.value!.puzzle!.solution).toBeUndefined();
-    a.setValue(empty[0], right(empty[0]), true);
-    b.setValue(empty[0], right(empty[0]), true);
+    a.setValue(empty[0], right(empty[0]));
+    b.setValue(empty[0], right(empty[0]));
     await tick();
     expect(a.state.value!.players.map((p) => p.score)).toEqual([1, 0]);
     expect(b.board.value.values[empty[0]]).toBe(right(empty[0]));
@@ -64,21 +66,21 @@ describe('conquest', () => {
   it('penalises a wrong digit, locks the player out and keeps the cell open', async () => {
     const { a, b, empty, right, wrong } = await begin('claim');
     const c = empty[0];
-    a.setValue(c, wrong(c), true);
+    a.setValue(c, wrong(c));
     await tick();
     expect(a.state.value!.players[0]).toMatchObject({ score: -1, misses: 1 });
-    a.setValue(c, right(c), true);
+    a.setValue(c, right(c));
     await tick();
     expect(a.board.value.values[c]).toBe(0);
     await tick(3000);
-    b.setValue(c, right(c), true);
+    b.setValue(c, right(c));
     await tick();
     expect(b.state.value!.players[1].score).toBe(1);
   });
 
   it('ends with the highest score when every cell is taken', async () => {
     const { a, b, empty, right } = await begin('claim');
-    empty.forEach((c, i) => (i < 2 ? b : a).setValue(c, right(c), true));
+    empty.forEach((c, i) => (i < 2 ? b : a).setValue(c, right(c)));
     await tick();
     expect(a.state.value!.phase).toBe('done');
     expect(b.state.value!.result).toEqual({ winners: [1], solved: true });
@@ -89,12 +91,12 @@ describe('conquest', () => {
 describe('race', () => {
   it('keeps boards private, rejects a wrong full board and crowns the first solver', async () => {
     const { a, b, empty, right, wrong } = await begin('race');
-    empty.forEach((c, i) => a.setValue(c, i ? right(c) : wrong(c), true));
+    empty.forEach((c, i) => a.setValue(c, i ? right(c) : wrong(c)));
     await tick();
     expect(a.rejected.value).toBe(true);
     expect(b.board.value.values).toEqual(puzzle.givens);
     expect(b.state.value!.players[0].filled).toBe(16);
-    empty.forEach((c) => b.setValue(c, right(c), true));
+    empty.forEach((c) => b.setValue(c, right(c)));
     await tick();
     expect(a.state.value!.result).toEqual({ winners: [2], solved: true });
   });
@@ -107,8 +109,8 @@ describe('together', () => {
     a.toggleNote(x, right(x));
     await tick();
     expect(b.board.value.notes[x]).toBe(1 << (right(x) - 1));
-    a.setValue(x, right(x), true);
-    b.setValue(y, right(y), true);
+    a.setValue(x, right(x));
+    b.setValue(y, right(y));
     await tick();
     a.undo();
     await tick();
@@ -117,7 +119,7 @@ describe('together', () => {
       expect(p.board.value.notes[x]).toBe(1 << (right(x) - 1));
       expect(p.board.value.values[y]).toBe(right(y));
     }
-    empty.forEach((c) => a.setValue(c, right(c), true));
+    empty.forEach((c) => a.setValue(c, right(c)));
     await tick();
     expect(b.state.value!.result).toEqual({ winners: [1, 2], solved: true });
   });
@@ -129,7 +131,7 @@ describe('together, filling notes', () => {
     a.fillNotes();
     await tick();
     expect(b.board.value.notes[empty[0]]).toBeGreaterThan(0);
-    b.setValue(empty[0], right(empty[0]), true);
+    b.setValue(empty[0], right(empty[0]));
     await tick();
     a.undo();
     await tick();
@@ -174,7 +176,7 @@ describe('pausing', () => {
     b.pause();
     await tick();
     for (const p of [a, b]) expect(p.state.value).toMatchObject({ phase: 'paused', pausedBy: 2, clock: 5000 });
-    a.setValue(empty[0], right(empty[0]), true);
+    a.setValue(empty[0], right(empty[0]));
     await tick(60_000);
     expect(a.board.value.values[empty[0]]).toBe(0);
     a.resume();
@@ -182,25 +184,25 @@ describe('pausing', () => {
     expect(b.state.value).toMatchObject({ phase: 'countdown', pausedBy: 1, clock: 5000, startsIn: 3000 });
     await tick(3000);
     expect(b.state.value).toMatchObject({ phase: 'playing', clock: 5000 });
-    b.setValue(empty[0], right(empty[0]), true);
+    b.setValue(empty[0], right(empty[0]));
     await tick();
     expect(a.owners.value[empty[0]]).toBe(2);
   });
 
   it('does not let anyone sit out a lockout', async () => {
     const { a, empty, right, wrong } = await begin('claim');
-    a.setValue(empty[0], wrong(empty[0]), true);
+    a.setValue(empty[0], wrong(empty[0]));
     await tick(1000);
     a.pause();
     await tick(30_000);
     a.resume();
     await tick(4000);
-    a.setValue(empty[0], right(empty[0]), true);
+    a.setValue(empty[0], right(empty[0]));
     await tick();
     expect(a.pending.value).toEqual({});
     expect(a.board.value.values[empty[0]]).toBe(0);
     await tick(1000);
-    a.setValue(empty[0], right(empty[0]), true);
+    a.setValue(empty[0], right(empty[0]));
     await tick();
     expect(a.board.value.values[empty[0]]).toBe(right(empty[0]));
   });
@@ -227,11 +229,11 @@ describe('pausing', () => {
 describe('connections', () => {
   it('lets a dropped player return to the same seat and score', async () => {
     const { a, b, empty, right } = await begin('claim');
-    b.setValue(empty[0], right(empty[0]), true);
+    b.setValue(empty[0], right(empty[0]));
     await tick();
     b.links[0].close();
     expect(b.status.value).toBe('retrying');
-    a.setValue(empty[1], right(empty[1]), true);
+    a.setValue(empty[1], right(empty[1]));
     await tick(10);
     expect(b.status.value).toBe('open');
     expect(b.slot.value).toBe(2);
@@ -241,7 +243,7 @@ describe('connections', () => {
 
   it('carries on after the host page was closed, with every seat, score and cell', async () => {
     const { a, b, empty, right } = await begin('claim');
-    b.setValue(empty[0], right(empty[0]), true);
+    b.setValue(empty[0], right(empty[0]));
     // Not the claimed digit: claiming it may rightly remove this note.
     const mark = (right(empty[0]) % 4) + 1;
     b.toggleNote(empty[2], mark);
@@ -263,7 +265,7 @@ describe('connections', () => {
     expect(b.board.value.notes[empty[2]]).toBe(1 << (mark - 1));
     // The minute away is not counted.
     expect(Date.now() - again.startedAt.value).toBeLessThan(clock);
-    empty.slice(1).forEach((c) => again.setValue(c, right(c), true));
+    empty.slice(1).forEach((c) => again.setValue(c, right(c)));
     await tick();
     expect(b.state.value!.phase).toBe('done');
   });
@@ -389,7 +391,7 @@ describe('leaving', () => {
 
   it('shows who went for good, and still keeps their seat', async () => {
     const { a, b, empty, right } = await begin('claim');
-    b.setValue(empty[0], right(empty[0]), true);
+    b.setValue(empty[0], right(empty[0]));
     await tick();
     b.links[0].close();
     await tick(1000);
@@ -437,5 +439,57 @@ describe('leaving', () => {
     theirs.send({ t: 'welcome', slot: 1 });
     await tick();
     expect(c.status.value).toBe('connecting');
+  });
+});
+
+describe('help with notes', () => {
+  /** Two empty cells that see each other. */
+  const pair = (c: MatchClient, empty: number[]) => {
+    const L = c.layout.value!;
+    const x = empty.find((i) => empty.some((o) => L.peerSet[i].has(o)))!;
+    return [x, empty.find((o) => L.peerSet[x].has(o))!];
+  };
+
+  for (const mode of ['coop', 'race', 'claim'] as const) for (const outdated of OUTDATED)
+    it(`${mode}: the room decides that outdated notes ${outdated}`, async () => {
+      const { a, b, empty, right } = await begin(mode, { outdated });
+      const [x, y] = pair(a, empty);
+      const v = right(x);
+      const noted = mode === 'coop' ? [a] : [a, b];
+      for (const p of noted) p.toggleNote(y, v);
+      await tick();
+      a.setValue(x, v);
+      if (mode === 'race') b.setValue(x, v);
+      await tick();
+      for (const p of [a, b]) {
+        expect(p.board.value.values[x]).toBe(v);
+        expect(p.board.value.notes[y]).toBe(outdated === 'remove' ? 0 : bit(v));
+        expect(outdatedNotes(p.layout.value!, p.board.value.values, p.board.value.notes).get(y) ?? 0).toBe(outdated === 'remove' ? 0 : bit(v));
+      }
+      // Someone who joins later sees the same.
+      if (mode !== 'coop') return;
+      const late = player('Cy');
+      await tick();
+      expect(late.board.value.notes).toEqual(a.board.value.notes);
+    });
+
+  it('has no filling or clearing where the room does without', async () => {
+    for (const mode of ['coop', 'race', 'claim'] as const) {
+      const { a, empty } = await begin(mode, { fillNotes: false });
+      a.toggleNote(empty[0], 1);
+      const { notes } = a.board.value;
+      a.fillNotes();
+      a.clearNotes();
+      expect(a.board.value.notes).toBe(notes);
+    }
+  });
+
+  it('gives rooms from before these options the previous behaviour', async () => {
+    await begin('coop');
+    const saved = host.save();
+    const { outdated: _, fillNotes: __, ...old } = saved.config;
+    host = new MatchHost(base, async (req) => generatePuzzle(req), { ...saved, config: old as MatchConfig });
+    cleanup.push(() => host.dispose());
+    expect(host.save().config).toMatchObject({ outdated: 'remove', fillNotes: true });
   });
 });

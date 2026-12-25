@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import type { Outdated } from '../game/board';
 import type { House } from '../engine/layout';
 import type { Difficulty, ShapeId, SymbolSet } from '../engine/variants';
 import type { BrokerKind } from '../game/settings';
@@ -156,6 +157,7 @@ export const en = {
     step1: '1. Let the other player scan this, or send them the link.', step2: '2. Enter the reply code they get.',
     replyCode: 'Reply code', connect: 'Connect', connecting: 'Connecting…',
     mode: 'Mode', penalty: 'Wrong digit costs', points: (n: number) => (n ? count(n, 'point', 'points') : 'Nothing'),
+    fillNotes: 'Fill and clear', fillNotesHint: 'Buttons that fill in or clear all notes at once.',
     lockout: 'and locks you out for', nobodyYet: 'Nobody else is here yet. You can start now, and others can join later.',
     start: 'Start match', waiting: 'Waiting for the host to start.', puzzle: (puzzle: string) => `Puzzle: ${puzzle}`,
   },
@@ -180,6 +182,9 @@ export const en = {
   } satisfies Record<Mode, { name: string; about: string }>,
 
   rules: {
+    helpers: (outdated: Outdated, fill: boolean) => `${{
+      remove: 'Placing a digit removes it from notes nearby.', strike: 'Placing a digit crosses it out in notes nearby.', keep: 'Notes are not updated when a digit is placed.',
+    }[outdated]} ${fill ? 'All notes can be filled in or cleared at once.' : 'Notes can’t be filled in or cleared all at once.'}`,
     coop: (marked: boolean): string => (marked ? 'Mistakes are marked right away.' : 'Mistakes are not marked.'),
     race: 'A full board with a mistake does not count. You are told that something is wrong, but not where.',
     claim: (points: number, seconds: number) => {
@@ -232,7 +237,9 @@ export const en = {
     linkedTheme: 'This theme comes from the link you opened and is not saved.', keepTheme: 'Keep it', ownTheme: 'Back to my theme',
     playing: 'Playing',
     showMistakes: 'Mark mistakes right away', showMistakesHint: 'When off, only repeated digits are marked.',
-    tidyNotes: 'Tidy up notes', tidyNotesHint: 'Placing a digit removes it from notes in the same row, column and box.',
+    outdated: 'Notes whose digit has been placed', outdatedHint: 'Applies to notes in the same row, column or other area as the new digit.',
+    outdatedOptions: { remove: 'Remove', strike: 'Cross out', keep: 'Leave' } satisfies Record<Outdated, string>,
+    roomsDecide: 'In multiplayer, the host sets the help with notes and mistakes for everyone in the room.',
     digitFirst: 'Pick the digit first', digitFirstHint: 'Choose a digit, then tap every cell it goes in.',
     servers: 'Servers',
     serversBody: (link: (label: string) => Node): Node => <>Used by the connection type you choose under {link('Multiplayer')}. Leave a field empty for the public servers. Invite links include your addresses.</>,

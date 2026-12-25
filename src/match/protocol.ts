@@ -1,7 +1,8 @@
 import type { LayoutSpec } from '../engine/layout';
+import type { Outdated } from '../game/board';
 import type { Difficulty, ShapeId, SymbolChoice } from '../engine/variants';
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export const MAX_PLAYERS = 8;
 
 export type Mode = 'coop' | 'race' | 'claim';
@@ -21,7 +22,13 @@ export interface MatchConfig extends SymbolChoice {
   lockout: number;
   /** Together: mark wrong digits right away. */
   showMistakes: boolean;
+  outdated: Outdated;
+  /** Whether players may fill in or clear all notes at once. */
+  fillNotes: boolean;
 }
+
+/** For rooms and choices saved before these options existed. */
+export const HELPERS: Pick<MatchConfig, 'outdated' | 'fillNotes'> = { outdated: 'remove', fillNotes: true };
 
 export interface Player {
   /** 1-based; identifies the player and their colour. */

@@ -16,6 +16,7 @@ export interface BoardProps {
   /** Digit to highlight across the board. */
   digit: number;
   bad: Set<number>;
+  /** With -1 for a tap next to the cells. */
   onTap: (cell: number) => void;
   owners?: number[];
   /** Cell to slot of the teammate looking at it. */
@@ -27,23 +28,25 @@ export interface BoardProps {
   clue?: number[];
   /** Notes to strike out, as a bitmask per cell. */
   strike?: Map<number, number>;
+  /** Notes to show as outdated. */
+  outdated?: Map<number, number>;
 }
 
 interface CellProps {
   i: number; row: number; col: number; n: number;
-  value: number; note: number; digit: number; strike: number;
+  value: number; note: number; digit: number; strike: number; outdated: number;
   cls: string; owner: number; watcher: number; tab: boolean; flash: number;
 }
 
 const Cell = memo(function Cell(p: CellProps) {
   const symbols = useSymbols();
   const names = (mask: number) => [...Array(p.n).keys()].filter((k) => mask & (1 << k)).map((k) => symbolName(k + 1, symbols)).join(', ');
-  const marks = p.value ? '' : names(p.note);
+  const marks = p.value ? '' : names(p.note & ~p.outdated);
   const text = t().board;
   const content = [
     p.value ? symbolName(p.value, symbols) : marks ? text.notes(marks) : text.empty,
     p.cls.includes('given') && text.given, p.cls.includes('bad') && text.conflict, p.cls.includes('clue') && text.clue,
-    p.strike && text.strike(names(p.strike)),
+    p.strike | p.outdated && text.strike(names(p.strike | p.outdated)),
   ].filter(Boolean).join(', ');
   return (
     <button
@@ -55,7 +58,7 @@ const Cell = memo(function Cell(p: CellProps) {
       {p.value ? <span class="digit"><Sym v={p.value} /></span> : p.note ? (
         <span class="notes">
           {[...Array(p.n).keys()].map((k) => (
-            <span key={k} class={p.strike & (1 << k) ? 'gone' : p.digit === k + 1 ? 'hot' : ''}>{p.note & (1 << k) ? <Sym v={k + 1} /> : ''}</span>
+            <span key={k} class={p.strike & (1 << k) ? 'gone' : p.outdated & (1 << k) ? 'out' : p.digit === k + 1 ? 'hot' : ''}>{p.note & (1 << k) ? <Sym v={k + 1} /> : ''}</span>
           ))}
         </span>
       ) : null}
@@ -89,6 +92,9 @@ export function Board(p: BoardProps) {
   // Keep the keyboard selection in view and focused when the board has focus.
   useEffect(() => {
     const el = frame.current?.querySelector<HTMLElement>(`[data-i="${p.selected}"]`);
+    const focused = document.activeElement;
+    // Nothing selected should also mean no focus ring. Arrow keys still work from here.
+    if (!el && focused instanceof HTMLElement && frame.current?.contains(focused)) focused.blur();
     if (!el) return;
     if (frame.current!.contains(document.activeElement)) el.focus({ preventScroll: true });
     if (scale > 1) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -103,14 +109,11 @@ export function Board(p: BoardProps) {
 
   return (
     <div class="board-wrap">
-      <div class={scale > 1.01 ? 'board-frame zoomed' : 'board-frame'} ref={frame}>
+      <div class={scale > 1.01 ? 'board-frame zoomed' : 'board-frame'} ref={frame}
+        onClick={(e) => p.onTap(Number((e.target as Element).closest<HTMLElement>('[data-i]')?.dataset.i ?? -1))}>
         <div
           class="board"
           style={{ '--cell': cell + 'px', '--k': Math.ceil(Math.sqrt(L.n)), gridTemplateColumns: `repeat(${L.width}, var(--cell))`, gridTemplateRows: `repeat(${L.height}, var(--cell))` }}
-          onClick={(e) => {
-            const t = (e.target as Element).closest<HTMLElement>('[data-i]');
-            if (t) p.onTap(Number(t.dataset.i));
-          }}
         >
           {L.row.map((row, i) => {
             const pend = p.pending?.[i] ?? 0;
@@ -127,6 +130,7 @@ export function Board(p: BoardProps) {
                 key={i} i={i} row={row} col={L.col[i]} n={L.n} value={value} note={p.notes[i]} cls={cls} owner={owner} watcher={watcher}
                 digit={p.digit && p.notes[i] & bit(p.digit) ? p.digit : 0}
                 strike={p.strike?.get(i) ?? 0}
+                outdated={p.outdated?.get(i) ?? 0}
                 tab={i === (p.selected < 0 ? 0 : p.selected)}
                 flash={p.flash?.cell === i ? p.flash.id : 0}
               />
